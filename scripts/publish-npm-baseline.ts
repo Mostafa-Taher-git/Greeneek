@@ -21,6 +21,9 @@ import { parseArgs } from 'node:util'
 import { validateTarballPayload } from './publication-payload.ts'
 
 const DEFAULT_REGISTRY = 'https://registry.npm.harnessment.com'
+// The credential-free pack test resolves third-party dependencies from public
+// npm. The publication registry stays in the manifest for the protected job.
+const PACK_TEST_REGISTRY = 'https://registry.npmjs.org'
 const DEFAULT_OUTPUT_DIRECTORY = '.artifacts/npm-baseline'
 const PACKAGE_PATTERNS = [
   'vendor/*/package.json',
@@ -505,7 +508,7 @@ class InstalledBundleSmoke {
         '--no-audit',
         '--no-fund',
         '--package-lock=false',
-        `--registry=${this.bundle.manifest.registry}`,
+        `--registry=${PACK_TEST_REGISTRY}`,
       ], consumerRoot, npmClientEnvironment())
 
       this.assertInstallLayout(consumerRoot)

@@ -498,6 +498,9 @@ class InstalledBundleSmoke {
         version: '0.0.0',
         private: true,
         dependencies,
+        // Root file: dependencies do not satisfy transitive version pins in
+        // pnpm. Overrides make every packed tarball the provider of its name.
+        pnpm: { overrides: dependencies },
       }, null, 2)}\n`)
 
       console.log(

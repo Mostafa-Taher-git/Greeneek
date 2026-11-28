@@ -57,6 +57,7 @@ describe('baseline pack filters', () => {
     expect(source).toContain("const PACK_TEST_REGISTRY = 'https://registry.npmjs.org'")
     const install = source.slice(source.indexOf('publish-npm-baseline: installing'), source.indexOf('publish-npm-baseline: installing') + 700)
     expect(install).toContain("this.runner.run('pnpm', [")
+    expect(install).toContain('pnpm: { overrides: dependencies }')
     expect(install).toContain('`--registry=${PACK_TEST_REGISTRY}`')
     expect(install).not.toContain('`--registry=${this.bundle.manifest.registry}`')
     // The protected publish path must still use the manifest's registry.

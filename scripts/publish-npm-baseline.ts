@@ -503,11 +503,13 @@ class InstalledBundleSmoke {
       console.log(
         `publish-npm-baseline: installing ${this.bundle.manifest.packages.length} local tarballs`,
       )
-      this.runner.run('npm', [
+      // npm's arborist fails on the dense local-tarball peer graph with
+      // "Cannot read properties of null (reading 'edgesOut')". pnpm resolves
+      // the same graph from file: tarballs without that failure.
+      this.runner.run('pnpm', [
         'install',
-        '--no-audit',
-        '--no-fund',
-        '--package-lock=false',
+        '--ignore-workspace',
+        '--no-frozen-lockfile',
         `--registry=${PACK_TEST_REGISTRY}`,
       ], consumerRoot, npmClientEnvironment())
 

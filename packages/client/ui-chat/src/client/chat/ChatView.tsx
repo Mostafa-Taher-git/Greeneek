@@ -494,7 +494,7 @@ export function ChatView({
         // breakpoint or flow resize after this mount changes the height above
         // the row, and the ResizeObserver must restore the original screen
         // position rather than the drifted one.
-        if (!isAtBottom && normalized !== null) {
+        if (!isAtBottom) {
           anchorRef.current = { key: saved.anchorKey, top: saved.anchorTop }
         }
       }

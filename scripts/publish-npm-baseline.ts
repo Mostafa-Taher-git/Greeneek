@@ -711,10 +711,12 @@ class BaselinePackager {
         '--filter', './vendor/**',
         '--filter', './packages/**',
         '--filter', './apps/**',
-        // Deployment roots are not in the baseline package set; packing them
-        // produces tarballs the immutable bundle correctly rejects.
+        // Deployment roots and experimental prototypes are not in the baseline
+        // package set; packing them produces tarballs the immutable bundle
+        // correctly rejects.
         '--filter', '!./apps/desktop',
         '--filter', '!./apps/landing',
+        '--filter', '!./packages/experimental/**',
         '--recursive',
         'pack',
         '--pack-destination', artifactDirectory,

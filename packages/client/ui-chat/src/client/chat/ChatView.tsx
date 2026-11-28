@@ -644,7 +644,9 @@ export function ChatView({
   // This restores the held row's screen position after such a change.
   const reanchorRef = useRef<(() => void) | null>(null)
   reanchorRef.current = () => {
-    if (scrollSamplePendingRef.current) return
+    // A resize is the authority on geometry. A scroll sample queued by the
+    // same layout change must not defer the compensation: the sample fires
+    // after the resize settles and would otherwise freeze the drifted row.
     const anchor = anchorRef.current
     if (anchor === null) return
     const local = listRef.current

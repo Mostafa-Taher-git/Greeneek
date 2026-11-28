@@ -27,10 +27,6 @@ const PACK_TEST_REGISTRY = 'https://registry.npmjs.org'
 const DEFAULT_OUTPUT_DIRECTORY = '.artifacts/npm-baseline'
 const PACKAGE_PATTERNS = [
   'vendor/*/package.json',
-  // Sandbox launchers are a separate release family but a build dependency of
-  // the baseline. Pack them so the isolated consumer never fetches them from a
-  // registry that does not carry them.
-  'native/landlock-run/packages/*/package.json',
   'packages/!(experimental)/*/package.json',
   // Deployment roots (`scripts/check-workspace-constraints.ts`
   // `DEPLOYMENT_ROOT_DIRECTORIES`) ship through their own pipelines, so the
@@ -270,7 +266,7 @@ class WorkspacePackageSet {
       const manifest = readObject(resolve(root, manifestPath))
       const name = expectString(manifest, 'name', manifestPath)
       const version = expectString(manifest, 'version', manifestPath)
-      const isVendored = posixPath.startsWith('vendor/') || posixPath.startsWith('native/')
+      const isVendored = posixPath.startsWith('vendor/')
       // Vendored packages are rescoped too (vendor/README.md), so publication
       // never carries an upstream name that would squat it on the registry.
       if (!name.startsWith('@greeneek/')) {
@@ -312,6 +308,8 @@ class ReleaseBundle {
   private constructor(
     readonly directory: string,
     readonly manifest: ReleaseManifest,
+    /** Monorepo packages outside the baseline that packed tarballs still name. */
+    readonly externalInternalNames: readonly string[] = [],
   ) {}
 
   static create(
@@ -326,6 +324,7 @@ class ReleaseBundle {
     const internalNames = new Set(expectedPackages.map(pkg => pkg.name))
     const expectedByName = new Map(expectedPackages.map(pkg => [pkg.name, pkg]))
     const missingNames = new Set(internalNames)
+    const externalInternal = new Set<string>()
     const packages = readdirSync(directory)
       .filter(name => name.endsWith('.tgz'))
       .sort()
@@ -346,6 +345,13 @@ class ReleaseBundle {
           throw new Error(`${tarball} still contains a workspace: dependency`)
         }
         validateInternalDependencyPins(artifact.manifest, internalNames, version, tarball)
+        for (const section of DEPENDENCY_SECTIONS) {
+          const dependencies = artifact.manifest[section]
+          if (!isRecord(dependencies)) continue
+          for (const name of Object.keys(dependencies)) {
+            if (name.startsWith('@greeneek/') && !internalNames.has(name)) externalInternal.add(name)
+          }
+        }
         return packedPackage(artifact.name, resolve(directory, tarball), expected.origin)
       })
       .sort((left, right) => left.name.localeCompare(right.name))
@@ -366,7 +372,7 @@ class ReleaseBundle {
       resolve(directory, 'SHA256SUMS'),
       `${packages.map(pkg => `${pkg.sha256}  ${pkg.tarball}`).join('\n')}\n`,
     )
-    return new ReleaseBundle(directory, manifest)
+    return new ReleaseBundle(directory, manifest, [...externalInternal].sort())
   }
 
   static load(manifestPath: string, runner: CommandRunner): ReleaseBundle {
@@ -492,11 +498,24 @@ class InstalledBundleSmoke {
 
   run(): void {
     const consumerRoot = mkdtempSync(join(tmpdir(), 'gnk-npm-consumer-'))
+    const stubRoot = mkdtempSync(join(tmpdir(), 'gnk-baseline-stubs-'))
     try {
       const dependencies = Object.fromEntries(this.bundle.manifest.packages.map(pkg => [
         pkg.name,
         pathToFileURL(this.bundle.tarballPath(pkg)).href,
       ]))
+      // Packages from other release families (sandbox launchers) are named by
+      // packed manifests but ship through their own pipeline. The smoke never
+      // executes them, so a directory stub keeps the install hermetic.
+      for (const name of this.bundle.externalInternalNames) {
+        const directory = join(stubRoot, name.split('/').at(-1) ?? name)
+        mkdirSync(directory, { recursive: true })
+        writeFileSync(
+          resolve(directory, 'package.json'),
+          `${JSON.stringify({ name, version: this.bundle.manifest.version })}\n`,
+        )
+        dependencies[name] = pathToFileURL(directory).href
+      }
       writeFileSync(resolve(consumerRoot, 'package.json'), `${JSON.stringify({
         name: 'gnk-npm-baseline-consumer',
         version: '0.0.0',
@@ -544,6 +563,7 @@ class InstalledBundleSmoke {
       console.log('publish-npm-baseline: installed entry, dump, bin, and Web startup probes passed')
     } finally {
       rmSync(consumerRoot, { recursive: true, force: true })
+      rmSync(stubRoot, { recursive: true, force: true })
     }
   }
 
@@ -724,7 +744,6 @@ class BaselinePackager {
       this.runner.run('pnpm', ['run', 'verify-built-package-invariants'], worktree.path)
       this.runner.run('pnpm', [
         '--filter', './vendor/**',
-        '--filter', './native/**',
         '--filter', './packages/**',
         '--filter', './apps/**',
         // Deployment roots and experimental prototypes are not in the baseline

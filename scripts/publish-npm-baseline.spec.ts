@@ -47,7 +47,7 @@ describe('baseline pack filters', () => {
     const pack = source.slice(recursive - 900, recursive + 80)
     // The immutable bundle rejects tarballs outside the published family, so
     // deployment roots and experimental prototypes must never be packed.
-    for (const filter of ['./native/**', '!./apps/desktop', '!./apps/landing', '!./packages/experimental/**']) {
+    for (const filter of ['!./apps/desktop', '!./apps/landing', '!./packages/experimental/**']) {
       expect(pack).toContain(`'${filter}'`)
     }
   })
@@ -58,6 +58,8 @@ describe('baseline pack filters', () => {
     const install = source.slice(source.indexOf('publish-npm-baseline: installing'), source.indexOf('publish-npm-baseline: installing') + 700)
     expect(install).toContain("this.runner.run('pnpm', [")
     expect(source).toContain("resolve(consumerRoot, 'pnpm-workspace.yaml')")
+    expect(source).toContain('externalInternalNames')
+    expect(source).toContain("mkdtempSync(join(tmpdir(), 'gnk-baseline-stubs-'))")
     expect(install).toContain('`--registry=${PACK_TEST_REGISTRY}`')
     expect(install).not.toContain('`--registry=${this.bundle.manifest.registry}`')
     // The protected publish path must still use the manifest's registry.

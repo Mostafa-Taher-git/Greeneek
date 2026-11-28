@@ -512,8 +512,23 @@ class InstalledBundleSmoke {
         mkdirSync(directory, { recursive: true })
         writeFileSync(
           resolve(directory, 'package.json'),
-          `${JSON.stringify({ name, version: this.bundle.manifest.version })}\n`,
+          `${JSON.stringify({
+            name,
+            version: this.bundle.manifest.version,
+            type: 'module',
+            exports: { '.': './index.js' },
+          }, null, 2)}\n`,
         )
+        // Consumers import this seam at boot. Fail closed: no launcher path
+        // and an unusable probe, which is the real package's unavailable path.
+        writeFileSync(resolve(directory, 'index.js'), [
+          "export const LAUNCHER_BIN = 'landlock-run'",
+          'export const LAUNCHER_FAILURE_EXIT = 125',
+          'export const launcherPath = () => \'\'',
+          'export const grantArgs = () => []',
+          "export const probe = () => 'unusable'",
+          '',
+        ].join('\n'))
         dependencies[name] = pathToFileURL(directory).href
       }
       writeFileSync(resolve(consumerRoot, 'package.json'), `${JSON.stringify({

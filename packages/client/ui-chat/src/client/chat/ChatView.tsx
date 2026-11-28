@@ -489,11 +489,13 @@ export function ChatView({
         const normalized = isAtBottom ? null : scrollPosition(local, el)
         if (isAtBottom) chatScroll.save(null)
         else if (normalized !== null) chatScroll.save(normalized)
-        // A restored reader still owns their row. A breakpoint or flow resize
-        // after this mount changes the height above it; without a held anchor
-        // the ResizeObserver cannot compensate and the row slides on screen.
+        // A restored reader still owns the position captured before the view
+        // switch. Hold that target, not a re-measurement taken mid-reflow: a
+        // breakpoint or flow resize after this mount changes the height above
+        // the row, and the ResizeObserver must restore the original screen
+        // position rather than the drifted one.
         if (!isAtBottom && normalized !== null) {
-          anchorRef.current = { key: normalized.anchorKey, top: normalized.anchorTop }
+          anchorRef.current = { key: saved.anchorKey, top: saved.anchorTop }
         }
       }
       firstSeqRef.current = firstSeq

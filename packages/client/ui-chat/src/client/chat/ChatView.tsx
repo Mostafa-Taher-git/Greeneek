@@ -329,6 +329,9 @@ export function ChatView({
   const jumpRepageHeadRef = useRef<number | null>(null)
   const firstSeqRef = useRef<number | null>(null)
   const openedRef = useRef(false)
+  /** Post-restore correction frames; a view switch restores before its
+   *  container finishes reflowing, so one more paint can still move the row. */
+  const restoreFramesRef = useRef<number[]>([])
   const lastKeyRef = useRef<string | null>(null)
   const lastSteeringIdRef = useRef<string | null>(null)
   const lastSubmissionIdRef = useRef<string | null>(null)
@@ -496,6 +499,14 @@ export function ChatView({
         // position rather than the drifted one.
         if (!isAtBottom) {
           anchorRef.current = { key: saved.anchorKey, top: saved.anchorTop }
+          // The view container can keep reflowing after this layout effect
+          // (sidebar breakpoint, font swap). Re-apply the saved position once
+          // those paints land so the reader keeps the row they were on.
+          const first = requestAnimationFrame(() => {
+            const second = requestAnimationFrame(() => { reanchorRef.current?.() })
+            restoreFramesRef.current.push(second)
+          })
+          restoreFramesRef.current.push(first)
         }
       }
       firstSeqRef.current = firstSeq
@@ -687,7 +698,11 @@ export function ChatView({
     // row is not reanchored after a narrow/wide reflow.
     observer.observe(scrollport)
     if (composer !== null) observer.observe(composer)
-    return () => { observer.disconnect() }
+    return () => {
+      observer.disconnect()
+      for (const frame of restoreFramesRef.current) cancelAnimationFrame(frame)
+      restoreFramesRef.current = []
+    }
   }, [])
 
   // A failed/empty page leaves the head unchanged. Once the request leaves

@@ -498,10 +498,14 @@ class InstalledBundleSmoke {
         version: '0.0.0',
         private: true,
         dependencies,
-        // Root file: dependencies do not satisfy transitive version pins in
-        // pnpm. Overrides make every packed tarball the provider of its name.
-        pnpm: { overrides: dependencies },
       }, null, 2)}\n`)
+      // Root file: dependencies do not satisfy transitive version pins in
+      // pnpm. Overrides make every packed tarball the provider of its name;
+      // pnpm reads them from pnpm-workspace.yaml, not package.json.
+      writeFileSync(
+        resolve(consumerRoot, 'pnpm-workspace.yaml'),
+        `overrides:\n${Object.entries(dependencies).map(([name, url]) => `  '${name}': '${url}'`).join('\n')}\n`,
+      )
 
       console.log(
         `publish-npm-baseline: installing ${this.bundle.manifest.packages.length} local tarballs`,
@@ -511,7 +515,6 @@ class InstalledBundleSmoke {
       // the same graph from file: tarballs without that failure.
       this.runner.run('pnpm', [
         'install',
-        '--ignore-workspace',
         '--no-frozen-lockfile',
         `--registry=${PACK_TEST_REGISTRY}`,
       ], consumerRoot, npmClientEnvironment())

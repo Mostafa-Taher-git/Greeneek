@@ -1,5 +1,7 @@
 /** Staging must hand electron-builder a hook that resolves inside --project. */
-import { readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -16,5 +18,30 @@ describe('desktop electron-builder staging', () => {
     const resolved = resolve(packageDir, hook ?? '')
     const stagedRoot = join(packageDir, '.staging', 'app')
     expect(relative(stagedRoot, resolved).startsWith('..')).toBe(false)
+  })
+
+  it('replaces a builder-shipped node_modules with the staged closure', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'gnk-after-pack-'))
+    try {
+      const appOutDir = join(root, 'out', 'dist', 'linux-unpacked')
+      // The hook derives staging as two levels above appOutDir.
+      const stagedModules = join(root, 'out', 'node_modules')
+      const app = join(appOutDir, 'resources', 'app')
+      const shippedModules = join(app, 'node_modules')
+      mkdirSync(stagedModules, { recursive: true })
+      mkdirSync(shippedModules, { recursive: true })
+      writeFileSync(join(stagedModules, 'verified.js'), 'staged')
+      writeFileSync(join(shippedModules, 'builder.js'), 'builder')
+
+      const hook = createRequire(import.meta.url)(join(packageDir, 'config', 'after-pack.cjs')) as {
+        default: (context: { appOutDir: string }) => Promise<void>
+      }
+      await hook.default({ appOutDir })
+
+      expect(existsSync(join(app, 'node_modules', 'builder.js'))).toBe(false)
+      expect(readFileSync(join(app, 'node_modules', 'verified.js'), 'utf8')).toBe('staged')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

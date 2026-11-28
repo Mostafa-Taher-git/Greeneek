@@ -527,7 +527,14 @@ class InstalledBundleSmoke {
       // pnpm reads them from pnpm-workspace.yaml, not package.json.
       writeFileSync(
         resolve(consumerRoot, 'pnpm-workspace.yaml'),
-        `overrides:\n${Object.entries(dependencies).map(([name, url]) => `  '${name}': '${url}'`).join('\n')}\n`,
+        [
+          'overrides:',
+          ...Object.entries(dependencies).map(([name, url]) => `  '${name}': '${url}'`),
+          // The packed spawn helper must run its postinstall in the consumer.
+          'onlyBuiltDependencies:',
+          "  - '@greeneek/gnk-subprocess-local'",
+          '',
+        ].join('\n'),
       )
 
       console.log(

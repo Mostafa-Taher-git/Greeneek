@@ -759,6 +759,12 @@ describe('web e2e: long Chat scroll contract', () => {
       await world.page.getByRole('button', { name: 'Open sidebar', exact: true }).click()
       await showChat(world.page)
       await nextPaint(world.page)
+      console.log('SCROLL_DIAG ' + JSON.stringify({
+        sessionAnchor,
+        currentTop: await flowTop(world.page, sessionAnchor.key),
+        geometry: await scrollGeometry(world.page),
+        viewport: await world.page.evaluate(() => ({ w: innerWidth, h: innerHeight })),
+      }))
       await expectSameFlowTop(world.page, sessionAnchor, RESPONSIVE_REFLOW_TOLERANCE)
       const narrowSessionAnchor = await visibleFlowAnchor(world.page)
 

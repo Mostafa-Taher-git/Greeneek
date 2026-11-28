@@ -530,9 +530,9 @@ class InstalledBundleSmoke {
         [
           'overrides:',
           ...Object.entries(dependencies).map(([name, url]) => `  '${name}': '${url}'`),
-          // The packed spawn helper must run its postinstall in the consumer.
-          'onlyBuiltDependencies:',
-          "  - '@greeneek/gnk-subprocess-local'",
+          // pnpm 11 blocks dependency build scripts by default; the throwaway
+          // consumer must run the packed spawn helper's postinstall.
+          'dangerouslyAllowAllBuilds: true',
           '',
         ].join('\n'),
       )

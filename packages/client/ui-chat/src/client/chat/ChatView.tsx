@@ -499,15 +499,16 @@ export function ChatView({
         // the row, and the ResizeObserver must restore the original screen
         // position rather than the drifted one.
         if (!isAtBottom) {
-          anchorRef.current = { key: saved.anchorKey, top: saved.anchorTop }
+          const savedTarget = { key: saved.anchorKey, top: saved.anchorTop }
+          anchorRef.current = savedTarget
           // Rows and the container can finish reflowing after this layout
           // effect (sidebar breakpoint, font swap, late row mount). Re-apply
           // the saved target on the next paints and once more after the
           // reflow settles, so the reader keeps the row they were on.
           const first = requestAnimationFrame(() => {
             const second = requestAnimationFrame(() => {
-              reanchorRef.current?.()
-              const timer = window.setTimeout(() => { reanchorRef.current?.() }, 120)
+              reanchorRef.current?.(savedTarget)
+              const timer = window.setTimeout(() => { reanchorRef.current?.(savedTarget) }, 120)
               restoreTimersRef.current.push(timer)
             })
             restoreFramesRef.current.push(second)
@@ -661,12 +662,14 @@ export function ChatView({
   // (a folded process, a collapsed disclosure), and no app write compensates
   // it: the row slides on screen while the reader is reading something else.
   // This restores the held row's screen position after such a change.
-  const reanchorRef = useRef<(() => void) | null>(null)
-  reanchorRef.current = () => {
+  const reanchorRef = useRef<((target?: PagingAnchor) => void) | null>(null)
+  reanchorRef.current = (target) => {
     // A resize is the authority on geometry. A scroll sample queued by the
     // same layout change must not defer the compensation: the sample fires
     // after the resize settles and would otherwise freeze the drifted row.
-    const anchor = anchorRef.current
+    // A restore's own scrollend can re-derive the anchor from a reflowed
+    // position, so its correction passes the pre-switch target explicitly.
+    const anchor = target ?? anchorRef.current
     if (anchor === null) return
     const local = listRef.current
     if (local === null) return

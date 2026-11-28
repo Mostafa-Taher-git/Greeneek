@@ -332,6 +332,7 @@ export function ChatView({
   /** Post-restore correction frames; a view switch restores before its
    *  container finishes reflowing, so one more paint can still move the row. */
   const restoreFramesRef = useRef<number[]>([])
+  const restoreTimersRef = useRef<number[]>([])
   const lastKeyRef = useRef<string | null>(null)
   const lastSteeringIdRef = useRef<string | null>(null)
   const lastSubmissionIdRef = useRef<string | null>(null)
@@ -499,11 +500,16 @@ export function ChatView({
         // position rather than the drifted one.
         if (!isAtBottom) {
           anchorRef.current = { key: saved.anchorKey, top: saved.anchorTop }
-          // The view container can keep reflowing after this layout effect
-          // (sidebar breakpoint, font swap). Re-apply the saved position once
-          // those paints land so the reader keeps the row they were on.
+          // Rows and the container can finish reflowing after this layout
+          // effect (sidebar breakpoint, font swap, late row mount). Re-apply
+          // the saved target on the next paints and once more after the
+          // reflow settles, so the reader keeps the row they were on.
           const first = requestAnimationFrame(() => {
-            const second = requestAnimationFrame(() => { reanchorRef.current?.() })
+            const second = requestAnimationFrame(() => {
+              reanchorRef.current?.()
+              const timer = window.setTimeout(() => { reanchorRef.current?.() }, 120)
+              restoreTimersRef.current.push(timer)
+            })
             restoreFramesRef.current.push(second)
           })
           restoreFramesRef.current.push(first)
@@ -702,6 +708,8 @@ export function ChatView({
       observer.disconnect()
       for (const frame of restoreFramesRef.current) cancelAnimationFrame(frame)
       restoreFramesRef.current = []
+      for (const timer of restoreTimersRef.current) window.clearTimeout(timer)
+      restoreTimersRef.current = []
     }
   }, [])
 

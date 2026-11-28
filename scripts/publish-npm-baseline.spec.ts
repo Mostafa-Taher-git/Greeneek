@@ -47,7 +47,7 @@ describe('baseline pack filters', () => {
     const pack = source.slice(recursive - 900, recursive + 80)
     // The immutable bundle rejects tarballs outside the published family, so
     // deployment roots and experimental prototypes must never be packed.
-    for (const filter of ['!./apps/desktop', '!./apps/landing', '!./packages/experimental/**']) {
+    for (const filter of ['./native/**', '!./apps/desktop', '!./apps/landing', '!./packages/experimental/**']) {
       expect(pack).toContain(`'${filter}'`)
     }
   })

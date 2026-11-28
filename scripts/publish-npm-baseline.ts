@@ -27,6 +27,10 @@ const PACK_TEST_REGISTRY = 'https://registry.npmjs.org'
 const DEFAULT_OUTPUT_DIRECTORY = '.artifacts/npm-baseline'
 const PACKAGE_PATTERNS = [
   'vendor/*/package.json',
+  // Sandbox launchers are a separate release family but a build dependency of
+  // the baseline. Pack them so the isolated consumer never fetches them from a
+  // registry that does not carry them.
+  'native/landlock-run/packages/*/package.json',
   'packages/!(experimental)/*/package.json',
   // Deployment roots (`scripts/check-workspace-constraints.ts`
   // `DEPLOYMENT_ROOT_DIRECTORIES`) ship through their own pipelines, so the
@@ -266,7 +270,7 @@ class WorkspacePackageSet {
       const manifest = readObject(resolve(root, manifestPath))
       const name = expectString(manifest, 'name', manifestPath)
       const version = expectString(manifest, 'version', manifestPath)
-      const isVendored = posixPath.startsWith('vendor/')
+      const isVendored = posixPath.startsWith('vendor/') || posixPath.startsWith('native/')
       // Vendored packages are rescoped too (vendor/README.md), so publication
       // never carries an upstream name that would squat it on the registry.
       if (!name.startsWith('@greeneek/')) {
@@ -720,6 +724,7 @@ class BaselinePackager {
       this.runner.run('pnpm', ['run', 'verify-built-package-invariants'], worktree.path)
       this.runner.run('pnpm', [
         '--filter', './vendor/**',
+        '--filter', './native/**',
         '--filter', './packages/**',
         '--filter', './apps/**',
         // Deployment roots and experimental prototypes are not in the baseline

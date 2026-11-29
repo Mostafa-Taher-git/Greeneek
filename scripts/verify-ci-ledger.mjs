@@ -118,7 +118,10 @@ function add(line, runs) {
 
 const runs = fetchRuns()
 const nonGreen = [...runs.values()].filter(run => run.conclusion === 'failure' || run.conclusion === 'cancelled')
-const githubIds = new Set(nonGreen.map(run => run.id))
+// A run cannot record itself: the ledger file is immutable for that run.
+// Exclude the current Actions run so a red ledger check does not cascade.
+const currentRun = process.env.GITHUB_RUN_ID
+const githubIds = new Set(nonGreen.filter(run => run.id !== currentRun).map(run => run.id))
 
 for (const column of required) {
   if (!header.includes(column)) errors.push(`missing column: ${column}`)

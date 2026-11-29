@@ -19,6 +19,10 @@ contextBridge.exposeInMainWorld('greeneekDesktop', {
   checkForUpdates: () => ipcRenderer.invoke('greeneek-desktop:check-updates'),
   /** Restart into the downloaded update; no-op until one is downloaded. */
   installUpdate: () => ipcRenderer.invoke('greeneek-desktop:install-update'),
+  /** Check the signed payload-patch channel; returns `{ state }`. */
+  checkPatches: () => ipcRenderer.invoke('greeneek-desktop:check-patches'),
+  /** Remove the active signed overlay; bundled files are never touched. */
+  revertPatches: () => ipcRenderer.invoke('greeneek-desktop:revert-patches'),
   /** Minimize the frameless window. */
   windowMinimize: () => ipcRenderer.invoke('greeneek-desktop:window-minimize'),
   /** Toggle maximize/restore on the frameless window. */

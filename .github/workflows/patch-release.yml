@@ -1,0 +1,96 @@
+name: Patch release
+
+# Signed application-payload patches ride a dedicated rolling tag, never the
+# desktop-v* installer tags or the npm v* family. The public key is stamped into
+# the shipped app at build time; the private key exists only as a secret. The
+# public channel is disabled until that secret is configured. Gates are the
+# same gates as a desktop release: no check is skipped for speed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: 'Patch id (safe slug)'
+        required: true
+        type: string
+      base_tag:
+        description: 'Base desktop release tag, e.g. desktop-v0.8.9'
+        required: true
+        type: string
+      channel:
+        description: 'Rolling channel (test until acceptance)'
+        required: false
+        default: 'test'
+        type: choice
+        options: [test, public]
+      dry_run:
+        description: 'Build and verify without publishing'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: patch-release-${{ inputs.channel }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and verify patch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Quality gates
+        run: |
+          pnpm run lint
+          pnpm run typecheck
+          pnpm run test
+          pnpm run build
+      - name: Build patch
+        env:
+          PATCH_SIGNING_KEY: ${{ secrets.PATCH_SIGNING_KEY }}
+        run: |
+          node apps/desktop/scripts/build-patch.mjs \
+            --id "${{ inputs.id }}" --base-tag "${{ inputs.base_tag }}" \
+            --channel "${{ inputs.channel }}" \
+            ${{ inputs.dry_run && '--dry-run' || '' }}
+      - name: Verify patch hashes
+        run: node apps/desktop/scripts/verify-patch.mjs --dir .artifacts/patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-patch-${{ inputs.id }}
+          path: .artifacts/patch/**
+          retention-days: 30
+
+  publish:
+    name: Publish rolling patch channel
+    needs: build
+    if: ${{ inputs.dry_run == false }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    environment: patch-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-patch-${{ inputs.id }}
+          path: patch
+      - name: Publish to the rolling patch tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="desktop-patches-${{ inputs.channel }}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" --notes "Rolling signed patch channel: ${{ inputs.channel }}"
+          gh release upload "$tag" patch/** --clobber

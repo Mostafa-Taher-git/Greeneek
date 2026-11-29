@@ -35,6 +35,8 @@ import {
   rendererDiagnostic,
   waitForInterface,
 } from './interface-watch.js'
+import { PATCH_CHANNEL_URL, PATCH_PUBLIC_KEY } from './patch-key.js'
+import { createPatchManager } from './patch-runtime.js'
 import { createUpdateManager, resolveAutoUpdater } from './updater.js'
 import { createTrayMenuTemplate, shouldHideWindowOnClose } from './window-lifecycle.js'
 import { createWindowOptions } from './window-options.js'
@@ -66,6 +68,7 @@ let isQuitting = false
 let service
 let serviceUrl
 let updateManager
+let patchManager
 /** Renderer diagnostics collected for the interface failure report. */
 const rendererDiagnostics = []
 // Timestamps of automatic retries in the current recovery window.
@@ -86,6 +89,12 @@ function refreshTrayMenu() {
   tray.setContextMenu(Menu.buildFromTemplate(createTrayMenuTemplate({
     locale: app.getLocale(),
     showWindow: () => void showMainWindow(),
+    checkPatches: patchManager?.enabled === true
+      ? () => { void patchManager.check() }
+      : undefined,
+    revertPatches: patchManager?.enabled === true
+      ? () => { void patchManager.revert() }
+      : undefined,
     quit: () => {
       isQuitting = true
       app.quit()
@@ -191,6 +200,30 @@ async function launch() {
   mkdirSync(launchRoot, { recursive: true })
   mkdirSync(gnkHome, { recursive: true })
 
+  // Patch channel is a remote-code channel: inert without an embedded trust
+  // root. A bad overlay is rolled back once boot health reaches its threshold.
+  patchManager = createPatchManager({
+    userData,
+    channelUrl: PATCH_CHANNEL_URL,
+    publicKeyHex: PATCH_PUBLIC_KEY,
+    appVersion: app.getVersion(),
+    shellVersion: process.versions.electron ?? app.getVersion(),
+  })
+  if (patchManager.enabled) {
+    try {
+      // The overlay is applied through a Node loader hook, so only module
+      // resolution is redirected. The installed directory is never written.
+      const { register } = await import('node:module')
+      process.env.GNK_PATCH_APP_DIR = fileURLToPath(new URL('..', import.meta.url))
+      process.env.GNK_PATCH_USER_DATA = userData
+      register(new URL('./patch-loader.mjs', import.meta.url).href)
+      await patchManager.rollbackIfUnhealthy()
+      void patchManager.check().then(() => patchManager.startPeriodic())
+    } catch {
+      // A channel failure never blocks launch: bundled files remain in use.
+    }
+  }
+
   // Best-effort before start: the profile may not exist until first boot.
   await ensurePinnedStore(webProfileDir(gnkHome))
 
@@ -203,6 +236,7 @@ async function launch() {
     app,
     appDir: fileURLToPath(new URL('..', import.meta.url)),
     getUpdateManager: () => updateManager,
+    getPatchManager: () => patchManager,
     getWindow: () => mainWindow,
   })
 

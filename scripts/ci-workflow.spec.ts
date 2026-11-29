@@ -52,6 +52,9 @@ describe('CI workflow', () => {
       .join('\n')
 
     expect(runs).toContain('pnpm run verify-generated-artifacts')
+    expect(runs).toContain('node scripts/verify-ci-ledger.mjs greeneek-ci-failures.xlsx')
+    expect(runs).toContain('node apps/landing/scripts/desktop-downloads.mjs')
+    expect(runs).toContain('pnpm exec tsx scripts/verify-release-consistency.ts')
     expect(runs).toContain('pnpm --filter @greeneek/landing run typecheck')
     expect(runs).toContain('pnpm --filter @greeneek/landing run build')
   })

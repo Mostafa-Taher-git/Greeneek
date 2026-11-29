@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { downloadUrls, newestDesktopTag, REQUIRED } from '../scripts/desktop-downloads.mjs'
 import {
   DESKTOP_RELEASE_TAG,
   detectPlatform,
@@ -27,5 +28,18 @@ describe('landing download targeting', () => {
       expect(url.startsWith(prefix)).toBe(true)
       expect(url).not.toContain('/latest/download/')
     }
+    expect(download.windowsInstaller).toBe(downloadUrls(DESKTOP_RELEASE_TAG)[0])
+  })
+
+  it('selects only the newest desktop release that carries every installer', () => {
+    const asset = (name: string) => ({ name })
+    const complete = REQUIRED.map(asset)
+    const releases = [
+      { tag_name: 'v0.8.9', assets: complete },
+      { tag_name: 'desktop-v0.4.4', assets: complete },
+      { tag_name: 'desktop-v0.8.9', assets: complete },
+    ]
+    expect(newestDesktopTag(releases)).toBe('desktop-v0.8.9')
+    expect(newestDesktopTag([{ tag_name: 'desktop-v0.9.0', assets: [asset(REQUIRED[0])] }])).toBeUndefined()
   })
 })

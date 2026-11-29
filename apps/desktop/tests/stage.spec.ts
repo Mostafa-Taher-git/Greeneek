@@ -5,10 +5,18 @@ import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { isDevOnlyPath } from '../scripts/stage.mjs'
 
 const packageDir = fileURLToPath(new URL('..', import.meta.url))
 
 describe('desktop electron-builder staging', () => {
+  it('excludes tests and dev-only artifacts from the packaged tree', () => {
+    expect(isDevOnlyPath('tests/stage.spec.ts')).toBe(true)
+    expect(isDevOnlyPath('node_modules/@greeneek/gnk/tests/cli.spec.ts')).toBe(true)
+    expect(isDevOnlyPath('src/updater.js')).toBe(false)
+    expect(isDevOnlyPath('node_modules/@greeneek/gnk/lib/bin.js')).toBe(false)
+  })
+
   it('resolves the afterPack hook inside the staged project root', () => {
     const template = readFileSync(join(packageDir, 'electron-builder.template.yml'), 'utf8')
     const hook = /^afterPack:\s*(\S+)/m.exec(template)?.[1]

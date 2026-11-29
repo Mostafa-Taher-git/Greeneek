@@ -22,6 +22,7 @@ const WORKFLOWS = [
   '414869446', // npm baseline release
   '414869447', // Vendor drift
   '348131331', // Dependabot Updates
+  '434601946', // Patch release
 ]
 const REPO = process.env.GITHUB_REPOSITORY ?? 'Mostafa-Taher-git/Greeneek'
 

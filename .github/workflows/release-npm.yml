@@ -36,6 +36,11 @@ on:
         description: 'npm registry (default: https://registry.npm.harnessment.com)'
         required: false
         type: string
+      publish:
+        description: 'Publish the verified bundle to the protected registry (default: false)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -75,7 +80,10 @@ jobs:
   publish:
     name: Publish the tested bundle (protected)
     needs: pack-test
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    # Publishing is opt-in: a pack-and-test run must conclude SUCCESS with the
+    # protected job SKIPPED. An approval timeout cancels the whole run, which
+    # leaves an unresolved red run, so never wait on approval by default.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
     # Dist-tags are shared registry state: publishes serialize globally.
     concurrency: npm-baseline-publish
     runs-on: ubuntu-latest

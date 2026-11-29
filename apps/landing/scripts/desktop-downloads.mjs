@@ -55,11 +55,20 @@ export async function main() {
     if (status !== 200) errors.push(`${url} -> ${status}`)
   }
   try {
-    const response = await fetch(API, { headers: { accept: 'application/vnd.github+json' } })
-    if (!response.ok) throw new Error(`GitHub returned ${String(response.status)}`)
-    const newest = newestDesktopTag(await response.json())
-    if (newest === undefined) errors.push('no desktop release carries the full installer set')
-    else if (newest !== tag) errors.push(`landing pin ${tag} is stale; newest complete release is ${newest}`)
+    const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN
+    const headers = { accept: 'application/vnd.github+json' }
+    if (token !== undefined && token !== '') headers.authorization = `Bearer ${token}`
+    const response = await fetch(API, { headers })
+    if (response.status === 403 || response.status === 429) {
+      // Dependabot PRs get a read-only token with a much smaller API quota.
+      // Installer URLs are still checked; freshness is enforced on push.
+      console.warn(`desktop-downloads: skipping freshness check (GitHub ${String(response.status)})`)
+    } else {
+      if (!response.ok) throw new Error(`GitHub returned ${String(response.status)}`)
+      const newest = newestDesktopTag(await response.json())
+      if (newest === undefined) errors.push('no desktop release carries the full installer set')
+      else if (newest !== tag) errors.push(`landing pin ${tag} is stale; newest complete release is ${newest}`)
+    }
   } catch (error) {
     errors.push(`release lookup failed: ${String(error).slice(0, 160)}`)
   }

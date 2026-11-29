@@ -45,10 +45,8 @@ export function registerDesktopBridge({
     isPackaged: electronApp.isPackaged === true,
   }),
   getWindow = () => undefined,
-  getPatchManager = () => undefined,
 }) {
   const manager = () => getUpdateManager?.() ?? updateManager
-  const patches = () => getPatchManager?.()
   ipcMain.handle('greeneek-desktop:versions', () => ({
     desktop: readDesktopVersion(app),
     harness: readHarnessVersion(appDir),
@@ -64,15 +62,6 @@ export function registerDesktopBridge({
   })
   ipcMain.handle('greeneek-desktop:install-update', () => {
     manager()?.quitAndInstall()
-  })
-  ipcMain.handle('greeneek-desktop:check-patches', async () => {
-    const patchManager = patches()
-    return patchManager === undefined ? { state: 'disabled' } : { state: (await patchManager.check()).status }
-  })
-  ipcMain.handle('greeneek-desktop:revert-patches', async () => {
-    const patchManager = patches()
-    if (patchManager === undefined) return { state: 'disabled' }
-    return { state: (await patchManager.revert()).status }
   })
   ipcMain.handle('greeneek-desktop:window-minimize', () => {
     getWindow()?.minimize()

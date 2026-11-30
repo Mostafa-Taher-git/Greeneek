@@ -107,11 +107,19 @@ describe('web e2e: workspace management (create / rename / flat view / hover aff
    */
   async function clickHoverAction(row: Locator, name: string): Promise<void> {
     const button = row.getByRole('button', { name })
+    // A projection update can replace the row between revealing the hover
+    // button and clicking it. Retry the whole gesture, not just visibility,
+    // so the click always targets the currently hovered row.
     await expect.poll(async () => {
       await row.hover()
-      return await button.isVisible()
-    }, { timeout: 10_000 }).toBe(true)
-    await button.click()
+      if (!await button.isVisible()) return false
+      try {
+        await button.click({ timeout: 1_000 })
+        return true
+      } catch {
+        return false
+      }
+    }, { timeout: 15_000 }).toBe(true)
   }
 
   beforeAll(async () => {
@@ -470,13 +478,14 @@ describe('web e2e: workspace management (create / rename / flat view / hover aff
    * @returns the seeded session row locator, already present.
    */
   async function seededSessionRow() {
-    const ungroupedRow = page.getByText('Ungrouped', { exact: true }).locator('..').locator('..')
+    const toggle = page.getByText('Ungrouped', { exact: true })
+    const ungroupedRow = toggle.locator('..').locator('..')
     const ungroupedSection = ungroupedRow.locator('..')
     // Initial-current auto-expansion can race this gesture; converge on
     // expanded rather than assuming which update wins first.
     await expect.poll(async () => {
       if (await ungroupedRow.getAttribute('aria-expanded') !== 'true') {
-        await page.getByText('Ungrouped', { exact: true }).click()
+        await toggle.click()
         await page.waitForTimeout(50)
       }
       return await ungroupedRow.getAttribute('aria-expanded')
@@ -485,7 +494,16 @@ describe('web e2e: workspace management (create / rename / flat view / hover aff
     // seeded row is found by its committed title below, so ordering does not
     // matter for this scenario.
     const row = ungroupedSection.locator('[role="treeitem"]', { hasText: 'Use the read tool twice' }).first()
-    await row.waitFor({ timeout: 10_000 })
+    // The sidebar projection can replace the Ungrouped section while its
+    // contents load. Re-assert expansion and the row's presence together
+    // instead of waiting on a locator that may belong to a detached section.
+    await expect.poll(async () => {
+      if (await ungroupedRow.getAttribute('aria-expanded') !== 'true') {
+        await toggle.click()
+        return false
+      }
+      return await row.count() > 0 && await row.isVisible()
+    }, { timeout: 20_000 }).toBe(true)
     return row
   }
 

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
@@ -36,6 +36,15 @@ describe('CI workflow', () => {
     }
   })
 
+  it('never passes version: to pnpm/action-setup in any workflow', () => {
+    const directory = resolve(root, '.github/workflows')
+    for (const file of readdirSync(directory)) {
+      if (!file.endsWith('.yml')) continue
+      const workflowText = readFileSync(resolve(directory, file), 'utf8')
+      expect(workflowText, file).not.toMatch(/pnpm\/action-setup@[^\n]*\n(?:[^\n]*\n){0,4}\s+version:/)
+    }
+  })
+
   it('verifies generated artifacts and the landing build', () => {
     const runs = allSteps(workflow)
       .map(step => step.run)
@@ -43,6 +52,9 @@ describe('CI workflow', () => {
       .join('\n')
 
     expect(runs).toContain('pnpm run verify-generated-artifacts')
+    expect(runs).toContain('node scripts/verify-ci-ledger.mjs greeneek-ci-failures.xlsx')
+    expect(runs).toContain('node apps/landing/scripts/desktop-downloads.mjs')
+    expect(runs).toContain('pnpm exec tsx scripts/verify-release-consistency.ts')
     expect(runs).toContain('pnpm --filter @greeneek/landing run typecheck')
     expect(runs).toContain('pnpm --filter @greeneek/landing run build')
   })

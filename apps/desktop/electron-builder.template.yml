@@ -6,7 +6,10 @@ asar: false
 compression: maximum
 npmRebuild: false
 detectUpdateChannel: false
-afterPack: ./config/after-pack.cjs
+# electron-builder resolves hook paths from the invoking CWD (apps/desktop),
+# not from --project. The staged copy must be named from here to stay inside
+# the staged workspace root.
+afterPack: .staging/app/config/after-pack.cjs
 electronLanguages:
   - en
   - zh_CN

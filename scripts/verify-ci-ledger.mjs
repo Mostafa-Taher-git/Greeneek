@@ -123,7 +123,18 @@ const nonGreen = [...runs.values()].filter(run => run.conclusion === 'failure' |
 // A run cannot record itself: the ledger file is immutable for that run.
 // Exclude the current Actions run so a red ledger check does not cascade.
 const currentRun = process.env.GITHUB_RUN_ID
-const githubIds = new Set(nonGreen.filter(run => run.id !== currentRun).map(run => run.id))
+// A commit cannot record runs that did not exist when it was created. Bound
+// the required set by the checkout commit's timestamp so a concurrent red run
+// cannot make every earlier commit's ledger check fail.
+let committedAt = ''
+try {
+  committedAt = execFileSync('git', ['log', '-1', '--format=%cI'], { encoding: 'utf8' }).trim()
+} catch {
+  // No git metadata (e.g. downloaded archive): require every run.
+}
+const eligible = nonGreen.filter(run =>
+  run.id !== currentRun && (committedAt === '' || run.created <= committedAt))
+const githubIds = new Set(eligible.map(run => run.id))
 
 for (const column of required) {
   if (!header.includes(column)) errors.push(`missing column: ${column}`)

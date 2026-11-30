@@ -891,6 +891,10 @@ describe('web e2e: long Chat scroll contract', () => {
         await composer.fill(LIVE_FLING_PROMPT)
         await world.page.getByRole('button', { name: 'Send message', exact: true }).click()
         await expect.poll(() => fileExists(readyPath), { timeout: 15_000 }).toBe(true)
+        // The tool-ready file is written by the seeded subprocess before the
+        // Client has committed the user row. Wait for the rendered prompt so
+        // bottom-follow is judged after the append, not beside it.
+        await world.page.getByText(LIVE_FLING_PROMPT, { exact: false }).last().waitFor({ timeout: 10_000 })
         await expectBottom(world.page)
 
         // Fling away while the turn is mid-flight: the scroll burst alone must

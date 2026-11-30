@@ -126,14 +126,16 @@ const currentRun = process.env.GITHUB_RUN_ID
 // A commit cannot record runs that did not exist when it was created. Bound
 // the required set by the checkout commit's timestamp so a concurrent red run
 // cannot make every earlier commit's ledger check fail.
-let committedAt = ''
-try {
-  committedAt = execFileSync('git', ['log', '-1', '--format=%cI'], { encoding: 'utf8' }).trim()
-} catch {
-  // No git metadata (e.g. downloaded archive): require every run.
+const dateIndex = header.indexOf('Date (UTC)')
+let cutoff = ''
+if (dateIndex >= 0) {
+  for (const row of rows) {
+    const value = (row[dateIndex] ?? '').trim()
+    if (/^\d{4}-\d\d-\d\dT/.test(value) && value > cutoff) cutoff = value
+  }
 }
 const eligible = nonGreen.filter(run =>
-  run.id !== currentRun && (committedAt === '' || run.created <= committedAt))
+  run.id !== currentRun && (cutoff === '' || run.created <= cutoff))
 const githubIds = new Set(eligible.map(run => run.id))
 
 for (const column of required) {

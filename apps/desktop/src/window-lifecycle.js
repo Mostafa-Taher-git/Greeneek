@@ -17,29 +17,13 @@ export function createTrayMenuTemplate({
   locale = 'en',
   showWindow,
   quit,
-  checkPatches,
-  revertPatches,
 }) {
   const isChinese = locale.toLowerCase().startsWith('zh')
-  const actions = []
-  if (checkPatches !== undefined) {
-    actions.push({
-      label: isChinese ? '检查补丁更新' : 'Check for updates',
-      click: checkPatches,
-    })
-  }
-  if (revertPatches !== undefined) {
-    actions.push({
-      label: isChinese ? '撤销补丁' : 'Revert patches',
-      click: revertPatches,
-    })
-  }
   return [
     {
       label: isChinese ? '打开 Greeneek' : 'Open Greeneek',
       click: showWindow,
     },
-    ...(actions.length > 0 ? [{ type: 'separator' }, ...actions] : []),
     { type: 'separator' },
     {
       label: isChinese ? '退出' : 'Quit',

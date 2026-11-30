@@ -14,13 +14,13 @@ describe('BackendRegistry', () => {
     expect(registry.names()).toEqual(['json'])
     dispose()
     expect(registry.names()).toEqual([])
-    expect(() => registry.get('json')).toThrowMatchingObject({ code: 'backend-not-found' })
+    expectCustom(() => registry.get('json')).toThrowMatchingObject({ code: 'backend-not-found' })
   })
 
   it('rejects duplicate names', () => {
     const registry = new BackendRegistry()
     registry.register('json', fakeBackend())
-    expect(() => registry.register('json', fakeBackend())).toThrowMatchingObject({ code: 'duplicate-backend' })
+    expectCustom(() => registry.register('json', fakeBackend())).toThrowMatchingObject({ code: 'duplicate-backend' })
   })
 })
 
@@ -39,12 +39,12 @@ describe('Storage service', () => {
     const dispose = ctx.storage.mount('domain' as never, facility as never)
     expect(ctx.storage.form('domain' as never)).toBe(facility)
     expect(ctx.storage.domain).toBe(facility)
-    expect(() => ctx.storage.mount('domain' as never, facility as never)).toThrowMatchingObject({
+    expectCustom(() => ctx.storage.mount('domain' as never, facility as never)).toThrowMatchingObject({
       code: 'duplicate-mount',
     })
     dispose()
-    expect(() => ctx.storage.form('domain' as never)).toThrowMatchingObject({ code: 'form-not-mounted' })
-    expect(() => ctx.storage.domain).toThrowMatchingObject({ code: 'form-not-mounted' })
+    expectCustom(() => ctx.storage.form('domain' as never)).toThrowMatchingObject({ code: 'form-not-mounted' })
+    expectCustom(() => ctx.storage.domain).toThrowMatchingObject({ code: 'form-not-mounted' })
   })
 
   it('ignores a stale disposer after dispose and re-mount / re-register', async () => {
@@ -82,8 +82,15 @@ expect.extend({
   },
 })
 
-declare module 'vitest' {
-  interface Assertion<T> {
-    toThrowMatchingObject(expected: object): T
-  }
+/**
+ * Custom matcher type kept local: Vitest 5 changed `Assertion`'s type
+ * parameters, so module augmentation with a fixed generic list breaks across
+ * versions. The runtime matcher is unchanged.
+ */
+interface CustomAssertion {
+  toThrowMatchingObject(expected: object): void
+}
+
+function expectCustom(received: () => unknown): CustomAssertion {
+  return expect(received) as unknown as CustomAssertion
 }

@@ -22,7 +22,9 @@ const WORKFLOWS = [
   '414869446', // npm baseline release
   '414869447', // Vendor drift
   '348131331', // Dependabot Updates
-  '434601946', // Patch release
+  // The removed Patch release workflow is intentionally absent. Its historical
+  // runs are still fetched by the repository-wide query above and stay in the
+  // ledger; a 404 from a deleted workflow must not fail the gate.
 ]
 const REPO = process.env.GITHUB_REPOSITORY ?? 'Mostafa-Taher-git/Greeneek'
 

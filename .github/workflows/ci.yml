@@ -39,6 +39,10 @@ jobs:
         run: pnpm --filter @greeneek/landing run typecheck
       - name: Build the landing app
         run: pnpm --filter @greeneek/landing run build
+      - name: Landing download links
+        run: node apps/landing/scripts/desktop-downloads.mjs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Secret scan (gitleaks)
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
@@ -74,6 +78,14 @@ jobs:
         env:
           GNK_SNAPSHOT: replay
       - run: pnpm run hygiene
+      - name: Release identity consistency
+        run: pnpm exec tsx scripts/verify-release-consistency.ts
+      # The ledger is cross-checked against GitHub itself: any failed/cancelled
+      # run without a complete FIXED-VERIFIED row fails the build.
+      - name: CI failure ledger
+        run: node scripts/verify-ci-ledger.mjs greeneek-ci-failures.xlsx
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   windows-shell:
     # The pwsh terminal lane is the only proof of the Windows shell path, so CI

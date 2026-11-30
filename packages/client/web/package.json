@@ -1,7 +1,7 @@
 {
   "name": "@greeneek/gnk-client-web",
   "description": "Web boot kernel: static module table, Cordis loader, framework-free boot page, and UI-renderer handoff",
-  "version": "0.8.8",
+  "version": "0.8.9",
   "publishConfig": {
     "access": "public"
   },
@@ -34,7 +34,8 @@
     "@greeneek/cordis": "workspace:^",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "zod": "^4.6.6"
   },
   "peerDependencies": {
     "@greeneek/cordis": "workspace:^"

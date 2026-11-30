@@ -166,6 +166,11 @@ function main() {
     materializeExternalClosure(staging, repoRoot, workspaceIndex)
   }
 
+  // 2c2. Dev-only files ride along when workspace sources are materialized.
+  // Ship none of them: they are not executable product code and inflate the
+  // installed app (tests/*.spec.ts were present in the 0.8.9 .deb).
+  pruneDevOnlyFiles(staging)
+
   // 2d. Prove the property the release depends on: nothing in the staged tree
   // resolves outside it, and every hard external edge resolves from the
   // importer. The installed v0.3.6 build failed exactly here, at boot.
@@ -502,6 +507,38 @@ function shouldCopyModule(entry, rootDev) {
  * @param ancestors - real paths on the current descent, used to break cycles.
  * @param skipNodeModules - omit any `node_modules` entry from the copy.
  */
+/** Whether a staged path is a test/fixture artifact that must not ship. */
+export function isDevOnlyPath(relative) {
+  const posix = relative.split(sep).join('/')
+  return /(^|\/)(tests?|__tests__|__fixtures__|fixtures|coverage)(\/|$)/.test(posix)
+    || /\.(spec|test)\.(ts|tsx|js|mjs|cjs|jsx)$/.test(posix)
+    || posix.endsWith('.tsbuildinfo')
+    || posix.endsWith('.map')
+}
+
+/** Remove dev-only files from a staged app tree in place. */
+export function pruneDevOnlyFiles(root) {
+  let removed = 0
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (isDevOnlyPath(relative(root, full))) {
+          rmSync(full, { recursive: true, force: true })
+          removed += 1
+          continue
+        }
+        walk(full)
+      } else if (isDevOnlyPath(relative(root, full))) {
+        rmSync(full, { force: true })
+        removed += 1
+      }
+    }
+  }
+  walk(root)
+  return removed
+}
+
 export function copyDirRecursive(src, dest, ancestors = new Set(), skipNodeModules = false) {
   let real
   try {

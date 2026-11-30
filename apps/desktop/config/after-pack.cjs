@@ -1,4 +1,4 @@
-const { cpSync, existsSync, lstatSync, readdirSync, readlinkSync, realpathSync } = require('node:fs')
+const { cpSync, existsSync, lstatSync, readdirSync, readlinkSync, realpathSync, rmSync } = require('node:fs')
 const { isAbsolute, join, relative, resolve, sep } = require('node:path')
 
 /**
@@ -57,20 +57,17 @@ function assertSelfContained(root) {
 }
 
 /**
- * Graft the pre-pruned staging closure into the packaged app. The builder's
- * own node-module scan shells out to a package manager that cannot read this
- * hand-built tree, so it ships zero node_modules; staging already boots
- * green under smoke, so copy it verbatim. Fails loud if the builder ever
- * ships node_modules itself (assumption change, not silent duplication).
+ * Graft the pre-pruned staging closure into the packaged app. Staging already
+ * boots green under smoke, so its tree is authoritative. electron-builder 26
+ * resolves node_modules itself and may copy a tree into the package; replace
+ * that copy so the shipped app carries exactly the smoke-tested closure.
  */
 exports.default = async function afterPack(context) {
   const staging = resolve(context.appOutDir, '..', '..')
   const source = join(staging, 'node_modules')
   const dest = join(context.appOutDir, 'resources', 'app', 'node_modules')
   if (!existsSync(source)) throw new Error(`after-pack: staging closure missing: ${source}`)
-  if (existsSync(dest)) {
-    throw new Error(`after-pack: ${dest} already exists; the builder shipped node_modules after all`)
-  }
+  if (existsSync(dest)) rmSync(dest, { recursive: true, force: true })
   cpSync(source, dest, { recursive: true })
   assertSelfContained(join(context.appOutDir, 'resources', 'app'))
 }

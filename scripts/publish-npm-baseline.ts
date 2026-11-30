@@ -21,6 +21,9 @@ import { parseArgs } from 'node:util'
 import { validateTarballPayload } from './publication-payload.ts'
 
 const DEFAULT_REGISTRY = 'https://registry.npm.harnessment.com'
+// The credential-free pack test resolves third-party dependencies from public
+// npm. The publication registry stays in the manifest for the protected job.
+const PACK_TEST_REGISTRY = 'https://registry.npmjs.org'
 const DEFAULT_OUTPUT_DIRECTORY = '.artifacts/npm-baseline'
 const PACKAGE_PATTERNS = [
   'vendor/*/package.json',
@@ -257,10 +260,13 @@ class WorkspacePackageSet {
       throw new Error(`package.json must have a stable X.Y.Z version, got ${baseVersion}`)
     }
     for (const manifestPath of manifestPaths) {
+      // globSync returns OS-native separators; compare the POSIX spelling so
+      // Windows does not mistake vendored packages for harness packages.
+      const posixPath = manifestPath.split(sep).join('/')
       const manifest = readObject(resolve(root, manifestPath))
       const name = expectString(manifest, 'name', manifestPath)
       const version = expectString(manifest, 'version', manifestPath)
-      const isVendored = manifestPath.startsWith('vendor/')
+      const isVendored = posixPath.startsWith('vendor/')
       // Vendored packages are rescoped too (vendor/README.md), so publication
       // never carries an upstream name that would squat it on the registry.
       if (!name.startsWith('@greeneek/')) {
@@ -302,6 +308,8 @@ class ReleaseBundle {
   private constructor(
     readonly directory: string,
     readonly manifest: ReleaseManifest,
+    /** Monorepo packages outside the baseline that packed tarballs still name. */
+    readonly externalInternalNames: readonly string[] = [],
   ) {}
 
   static create(
@@ -316,6 +324,7 @@ class ReleaseBundle {
     const internalNames = new Set(expectedPackages.map(pkg => pkg.name))
     const expectedByName = new Map(expectedPackages.map(pkg => [pkg.name, pkg]))
     const missingNames = new Set(internalNames)
+    const externalInternal = new Set<string>()
     const packages = readdirSync(directory)
       .filter(name => name.endsWith('.tgz'))
       .sort()
@@ -336,6 +345,13 @@ class ReleaseBundle {
           throw new Error(`${tarball} still contains a workspace: dependency`)
         }
         validateInternalDependencyPins(artifact.manifest, internalNames, version, tarball)
+        for (const section of DEPENDENCY_SECTIONS) {
+          const dependencies = artifact.manifest[section]
+          if (!isRecord(dependencies)) continue
+          for (const name of Object.keys(dependencies)) {
+            if (name.startsWith('@greeneek/') && !internalNames.has(name)) externalInternal.add(name)
+          }
+        }
         return packedPackage(artifact.name, resolve(directory, tarball), expected.origin)
       })
       .sort((left, right) => left.name.localeCompare(right.name))
@@ -356,7 +372,7 @@ class ReleaseBundle {
       resolve(directory, 'SHA256SUMS'),
       `${packages.map(pkg => `${pkg.sha256}  ${pkg.tarball}`).join('\n')}\n`,
     )
-    return new ReleaseBundle(directory, manifest)
+    return new ReleaseBundle(directory, manifest, [...externalInternal].sort())
   }
 
   static load(manifestPath: string, runner: CommandRunner): ReleaseBundle {
@@ -482,27 +498,70 @@ class InstalledBundleSmoke {
 
   run(): void {
     const consumerRoot = mkdtempSync(join(tmpdir(), 'gnk-npm-consumer-'))
+    const stubRoot = mkdtempSync(join(tmpdir(), 'gnk-baseline-stubs-'))
     try {
       const dependencies = Object.fromEntries(this.bundle.manifest.packages.map(pkg => [
         pkg.name,
         pathToFileURL(this.bundle.tarballPath(pkg)).href,
       ]))
+      // Packages from other release families (sandbox launchers) are named by
+      // packed manifests but ship through their own pipeline. The smoke never
+      // executes them, so a directory stub keeps the install hermetic.
+      for (const name of this.bundle.externalInternalNames) {
+        const directory = join(stubRoot, name.split('/').at(-1) ?? name)
+        mkdirSync(directory, { recursive: true })
+        writeFileSync(
+          resolve(directory, 'package.json'),
+          `${JSON.stringify({
+            name,
+            version: this.bundle.manifest.version,
+            type: 'module',
+            exports: { '.': './index.js' },
+          }, null, 2)}\n`,
+        )
+        // Consumers import this seam at boot. Fail closed: no launcher path
+        // and an unusable probe, which is the real package's unavailable path.
+        writeFileSync(resolve(directory, 'index.js'), [
+          "export const LAUNCHER_BIN = 'landlock-run'",
+          'export const LAUNCHER_FAILURE_EXIT = 125',
+          'export const launcherPath = () => \'\'',
+          'export const grantArgs = () => []',
+          "export const probe = () => 'unusable'",
+          '',
+        ].join('\n'))
+        dependencies[name] = pathToFileURL(directory).href
+      }
       writeFileSync(resolve(consumerRoot, 'package.json'), `${JSON.stringify({
         name: 'gnk-npm-baseline-consumer',
         version: '0.0.0',
         private: true,
         dependencies,
       }, null, 2)}\n`)
+      // Root file: dependencies do not satisfy transitive version pins in
+      // pnpm. Overrides make every packed tarball the provider of its name;
+      // pnpm reads them from pnpm-workspace.yaml, not package.json.
+      writeFileSync(
+        resolve(consumerRoot, 'pnpm-workspace.yaml'),
+        [
+          'overrides:',
+          ...Object.entries(dependencies).map(([name, url]) => `  '${name}': '${url}'`),
+          // pnpm 11 blocks dependency build scripts by default; the throwaway
+          // consumer must run the packed spawn helper's postinstall.
+          'dangerouslyAllowAllBuilds: true',
+          '',
+        ].join('\n'),
+      )
 
       console.log(
         `publish-npm-baseline: installing ${this.bundle.manifest.packages.length} local tarballs`,
       )
-      this.runner.run('npm', [
+      // npm's arborist fails on the dense local-tarball peer graph with
+      // "Cannot read properties of null (reading 'edgesOut')". pnpm resolves
+      // the same graph from file: tarballs without that failure.
+      this.runner.run('pnpm', [
         'install',
-        '--no-audit',
-        '--no-fund',
-        '--package-lock=false',
-        `--registry=${this.bundle.manifest.registry}`,
+        '--no-frozen-lockfile',
+        `--registry=${PACK_TEST_REGISTRY}`,
       ], consumerRoot, npmClientEnvironment())
 
       this.assertInstallLayout(consumerRoot)
@@ -526,6 +585,7 @@ class InstalledBundleSmoke {
       console.log('publish-npm-baseline: installed entry, dump, bin, and Web startup probes passed')
     } finally {
       rmSync(consumerRoot, { recursive: true, force: true })
+      rmSync(stubRoot, { recursive: true, force: true })
     }
   }
 
@@ -708,6 +768,12 @@ class BaselinePackager {
         '--filter', './vendor/**',
         '--filter', './packages/**',
         '--filter', './apps/**',
+        // Deployment roots and experimental prototypes are not in the baseline
+        // package set; packing them produces tarballs the immutable bundle
+        // correctly rejects.
+        '--filter', '!./apps/desktop',
+        '--filter', '!./apps/landing',
+        '--filter', '!./packages/experimental/**',
         '--recursive',
         'pack',
         '--pack-destination', artifactDirectory,

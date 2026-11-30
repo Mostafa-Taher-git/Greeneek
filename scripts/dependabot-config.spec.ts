@@ -42,4 +42,27 @@ describe('Dependabot configuration', () => {
   it('never asks Dependabot to update vendored sources', () => {
     expect(source).toContain('"vendor/**"')
   })
+
+  it('documents every ignored family with a reason and a revisit date', () => {
+    const npm = config.updates.find(entry => entry['package-ecosystem'] === 'npm')
+    if (npm === undefined) throw new TypeError('npm ecosystem is missing')
+    const ignore = npm.ignore as readonly Record<string, unknown>[] | undefined
+    expect(ignore?.length, 'opentelemetry must be ignored until the worker VFS supports it').toBeGreaterThan(0)
+    for (const entry of ignore ?? []) {
+      expect(String(entry['dependency-name'])).toMatch(/opentelemetry|vite|@vite/)
+    }
+    expect(source).toMatch(/Revisit by \d{4}-\d\d-\d\d/)
+    expect(source).toMatch(/#platform/)
+  })
+
+  it('keeps the exact vite pin and the Dependabot ignore in agreement', () => {
+    // A pinned family must be ignored; an unpinned family must stay updatable.
+    const workspace = readFileSync(resolve(root, 'pnpm-workspace.yaml'), 'utf8')
+    const pinned = /^\s+vite: '[^']+'$/m.test(workspace)
+    const npm = config.updates.find(entry => entry['package-ecosystem'] === 'npm')
+    if (npm === undefined) throw new TypeError('npm ecosystem is missing')
+    const ignore = npm.ignore as readonly Record<string, unknown>[] | undefined
+    const ignored = (ignore ?? []).some(entry => String(entry['dependency-name']).startsWith('vite'))
+    expect(ignored).toBe(pinned)
+  })
 })

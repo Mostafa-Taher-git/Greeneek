@@ -161,7 +161,11 @@ function startInvariantHost(root: Context): InvariantHost {
       path,
     }))
     await Promise.all(companionFibers.map(({ fiber, path }) => requireActive(fiber, path)))
-    root.provide(TEST_INVARIANT_READY_SERVICE, true)
+    // Vitest 5 can evaluate the setup module more than once for the same root.
+    // Providing an already-provided service throws, so converge instead.
+    if ((root as unknown as Record<string, unknown>)[TEST_INVARIANT_READY_SERVICE] === undefined) {
+      root.provide(TEST_INVARIANT_READY_SERVICE, true)
+    }
   })
   const host = { byCallback, barrierOwners, ready }
   hosts.set(root, host)

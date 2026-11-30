@@ -92,13 +92,13 @@ function fetchRuns() {
   }
   // Repository-wide, bounded by week so no window reaches the 1000 cap.
   const start = Date.parse('2026-08-25T00:00:00Z')
-  const end = Date.parse('2026-12-02T00:00:00Z')
+  const end = Date.parse('2026-12-15T00:00:00Z')
   for (let from = start; from < end; from += 7 * 864e5) {
     const to = Math.min(from + 7 * 864e5, end)
     fetch(`repos/${REPO}/actions/runs?per_page=100&status=completed&created=${new Date(from).toISOString().slice(0, 10)}..${new Date(to).toISOString().slice(0, 10)}`)
       .split('\n').forEach(line => add(line, runs))
   }
-  fetch(`repos/${REPO}/actions/runs?per_page=100&status=cancelled`)
+  fetch(`repos/${REPO}/actions/runs?per_page=100`)
     .split('\n').forEach(line => add(line, runs))
   // Workflow-scoped, without filters, as the second source.
   for (const id of WORKFLOWS) {
@@ -123,20 +123,10 @@ const nonGreen = [...runs.values()].filter(run => run.conclusion === 'failure' |
 // A run cannot record itself: the ledger file is immutable for that run.
 // Exclude the current Actions run so a red ledger check does not cascade.
 const currentRun = process.env.GITHUB_RUN_ID
-// A commit cannot record runs that did not exist when it was created. Bound
-// the required set by the checkout commit's timestamp so a concurrent red run
-// cannot make every earlier commit's ledger check fail.
-const dateIndex = header.indexOf('Date (UTC)')
-let cutoff = ''
-if (dateIndex >= 0) {
-  for (const row of rows) {
-    const value = (row[dateIndex] ?? '').trim()
-    if (/^\d{4}-\d\d-\d\dT/.test(value) && value > cutoff) cutoff = value
-  }
-}
-const eligible = nonGreen.filter(run =>
-  run.id !== currentRun && (cutoff === '' || run.created <= cutoff))
-const githubIds = new Set(eligible.map(run => run.id))
+// Every failed or cancelled run is required. The only exemption is the audit
+// run itself: a run cannot add its own id to the committed workbook while it is
+// executing. No time cutoff is applied — new red runs are reported loudly.
+const githubIds = new Set(nonGreen.filter(run => run.id !== currentRun).map(run => run.id))
 
 for (const column of required) {
   if (!header.includes(column)) errors.push(`missing column: ${column}`)

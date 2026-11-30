@@ -80,12 +80,9 @@ jobs:
       - run: pnpm run hygiene
       - name: Release identity consistency
         run: pnpm exec tsx scripts/verify-release-consistency.ts
-      # The ledger is cross-checked against GitHub itself: any failed/cancelled
-      # run without a complete FIXED-VERIFIED row fails the build.
-      - name: CI failure ledger
-        run: node scripts/verify-ci-ledger.mjs greeneek-ci-failures.xlsx
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The ledger is audited by .github/workflows/ledger-audit.yml (scheduled
+      # and dispatchable), never by a push gate: a gate that requires its own
+      # run to be recorded makes bookkeeping commits create red CI runs.
 
   windows-shell:
     # The pwsh terminal lane is the only proof of the Windows shell path, so CI

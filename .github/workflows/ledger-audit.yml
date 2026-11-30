@@ -1,0 +1,37 @@
+name: Ledger audit
+
+# Audits the CI failure ledger against the live GitHub Actions run inventory.
+# Deliberately NOT a gate on every push: requiring the run that verifies the
+# ledger to be in the ledger makes bookkeeping commits create red CI runs.
+# Scheduled daily and dispatchable on demand; failures are loud and visible.
+
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ledger-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Compare ledger with GitHub run inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Audit every failed/cancelled run
+        run: node scripts/verify-ci-ledger.mjs greeneek-ci-failures.xlsx
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

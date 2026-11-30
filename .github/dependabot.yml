@@ -43,36 +43,36 @@ updates:
       pi-ai:
         patterns:
           - "@earendil-works/*"
-    # The current OpenTelemetry line is locked with the worker VFS module map:
-    # newer releases import a bare "#platform" specifier from
-    # @greeneek/gnk-session-telemetry-otel, which the packed worker image cannot
-    # resolve, so preview boot fails. Upgrade only together with a worker module
-    # mapping change. Revisit by 2026-12-15.
     ignore:
+      # Reason: OpenTelemetry releases import a bare "#platform" specifier that
+      # the packed worker VFS cannot resolve, so preview boot fails. Revisit by 2026-12-15.
       - dependency-name: "@opentelemetry/*"
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"
           - "version-update:semver-patch"
-      # Vitest 5 changes expect.poll and Assertion typings and makes publint
-      # reject the existing ./src/* export maps; the harness stays on the
-      # compatible 4.x line. Revisit by 2026-12-15 with an export-map migration.
+      # Reason: Vitest 5 changes expect.poll and Assertion typings and makes
+      # publint reject the existing ./src/* export maps. Revisit by 2026-12-15.
       - dependency-name: "vitest"
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"
           - "version-update:semver-patch"
+      # Reason: @vitest/* follows the same incompatible major as vitest.
+      # Revisit by 2026-12-15.
       - dependency-name: "@vitest/*"
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"
           - "version-update:semver-patch"
-      # Vite is pinned exactly by pnpm-workspace.yaml for replay compatibility.
+      # Reason: vite is pinned exactly by pnpm-workspace.yaml for replay
+      # compatibility. Revisit by 2026-12-15.
       - dependency-name: "vite"
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"
           - "version-update:semver-patch"
+      # Reason: @vitejs/* follows the exact vite pin. Revisit by 2026-12-15.
       - dependency-name: "@vitejs/*"
         update-types:
           - "version-update:semver-major"

@@ -7,7 +7,6 @@ const httpMock = vi.hoisted(() => ({ createServer: vi.fn() }))
 vi.mock('node:http', () => ({ createServer: httpMock.createServer }))
 
 // Snapshot plugins are plain runtime JavaScript loaded by cordis.yml.
-// @ts-expect-error The fixture intentionally has no declaration artifact.
 import * as searchFixtureModule from '../snapshots/session/web-search-endpoint-guidance/web-search-error-fixture.mjs'
 // @ts-expect-error The fixture intentionally has no declaration artifact.
 import * as loopbackFixtureModule from '../snapshots/session/loopback-fixture-server.mjs'
@@ -166,9 +165,12 @@ describe('snapshot HTTP fixture lifecycle', () => {
       expect(mappedRequest.method).toBe('POST')
       expect(mappedRequest.headers.get('x-fixture')).toBe('request')
 
+      // Hermetic replay: an unrecorded outbound request must reject
+      // deterministically and never reach the underlying fetch.
       const unrelated = new URL('https://example.test/')
-      await globalThis.fetch(unrelated)
-      expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(unrelated)
+      const callsBefore = fetchMock.mock.calls.length
+      await expect(globalThis.fetch(unrelated)).rejects.toThrow('web-search-error-fixture: snapshot replay blocks outbound request')
+      expect(fetchMock.mock.calls.length).toBe(callsBefore)
 
       await expect(globalThis.fetch('http://127.0.0.1:43118/unexpected'))
         .rejects.toThrow('web-search-error-fixture: unexpected URL for recorded authority')

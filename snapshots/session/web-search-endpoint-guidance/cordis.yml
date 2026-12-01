@@ -1,7 +1,14 @@
-# Live-recording patch for a deterministic failed Greeneek search request.
+# Replay patch: simulate a user who saved a custom endpoint. Pin the keyed
+# `web-search-greeneek` provider (provider id `greeneek-official`, like the Web
+# search card) so replayed `web_search` uses the loopback fixture and never the
+# base keyless `duckduckgo` provider. Product default stays `duckduckgo`.
 - insert:
     - id: web-search-error-fixture
       name: './web-search-error-fixture.mjs'
+
+- id: web
+  config:
+    searchProvider: greeneek-official
 
 - id: web-search-greeneek
   name: '@greeneek/gnk-web-search-greeneek'

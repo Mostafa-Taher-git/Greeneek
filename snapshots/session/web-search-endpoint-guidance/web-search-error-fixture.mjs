@@ -25,12 +25,16 @@ function transportInput(input, transportEndpoint) {
   try {
     parsed = new URL(url)
   } catch {
-    return input
+    // Unparseable URLs cannot be proven local; block them rather than let
+    // `originalFetch` attempt a live request during keyless replay.
+    throw new Error(`web-search-error-fixture: snapshot replay blocks outbound request to ${url}`)
   }
   if (parsed.host === RECORDED_URL.host) {
     throw new Error(`web-search-error-fixture: unexpected URL for recorded authority: ${url}`)
   }
-  return input
+  // Hermetic replay: anything that is not the recorded authority must never
+  // fall through to a live network request.
+  throw new Error(`web-search-error-fixture: snapshot replay blocks outbound request to ${url}`)
 }
 
 /** Start the local Messages endpoint and stop it with the plugin fiber. */

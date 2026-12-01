@@ -1,0 +1,45 @@
+name: Dependabot revisit reminder
+
+# Ignored Dependabot families carry a "Revisit by YYYY-MM-DD" date in
+# .github/dependabot.yml. This weekly scheduler opens one issue when a date
+# passes and keeps reminding until the date is updated. It never fails a push
+# or PR: a calendar date must not turn unrelated branches red.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Report the decision without opening an issue'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: dependabot-revisit
+  cancel-in-progress: false
+
+jobs:
+  reminder:
+    name: Remind on due ignore dates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Check revisit dates
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node scripts/dependabot-revisit.mjs --dry-run
+          else
+            node scripts/dependabot-revisit.mjs
+          fi

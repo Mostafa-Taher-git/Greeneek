@@ -1,6 +1,6 @@
 /** Guard: the removed payload overlay mechanism must not return to the tree. */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -20,8 +20,6 @@ export const forbidden = [
   ['desktop', '-', 'patches'].join(''),
 ]
 
-const TEXT_FILE = /\.(ts|tsx|js|mjs|cjs|jsx|json|yml|yaml|md|html|sh|toml|txt)$/
-
 /**
  * Scan tracked files, including dot directories such as .github/ and .agents/.
  * A glob walker skips dot directories on Node 22, which left the workflow
@@ -30,18 +28,29 @@ const TEXT_FILE = /\.(ts|tsx|js|mjs|cjs|jsx|json|yml|yaml|md|html|sh|toml|txt)$/
  * @returns "path: identifier" for every hit.
  */
 export function scan(repoRoot: string): string[] {
-  const listed = execFileSync('git', ['ls-files', '-z'], {
-    cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
-  })
+  // git grep covers dot directories and binary-skips with -I. Delegating the
+  // walk to git keeps this guard well inside the test timeout on a large tree.
+  const patterns = forbidden.map(id => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const regex = `(?<![A-Za-z0-9_-])(${patterns.join('|')})(?![A-Za-z0-9_-])`
+  let out = ''
+  try {
+    out = execFileSync('git', ['grep', '-n', '-I', '-P', '-e', regex, '--', '.'], {
+      cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+    })
+  } catch (error) {
+    const status = (error as { status?: number }).status
+    if (status !== 1) throw error
+    out = (error as { stdout?: string }).stdout ?? ''
+  }
   const hits: string[] = []
-  for (const relativePath of listed.split('\0')) {
-    if (relativePath === '' || relativePath.endsWith(self)) continue
-    if (!TEXT_FILE.test(relativePath)) continue
-    const absolute = resolve(repoRoot, relativePath)
-    if (!statSync(absolute).isFile()) continue
-    const text = readFileSync(absolute, 'utf8')
+  for (const line of out.split('\n')) {
+    if (line === '') continue
+    const file = line.slice(0, line.indexOf(':')).replace(/^\.\//, '')
+    if (file.endsWith(self)) continue
     for (const identifier of forbidden) {
-      if (text.includes(identifier)) hits.push(`${relativePath.replaceAll('\\', '/')}: ${identifier}`)
+      const escaped = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const boundary = new RegExp(`(?<![A-Za-z0-9_-])${escaped}(?![A-Za-z0-9_-])`)
+      if (boundary.test(line)) hits.push(`${file.replaceAll('\\', '/')}: ${identifier}`)
     }
   }
   return hits
@@ -62,6 +71,20 @@ describe('no payload overlay channel', () => {
       execFileSync('git', ['add', '.github/workflows/planted.yml'], { cwd: sandbox })
       const hits = scan(sandbox)
       expect(hits).toEqual([`.github/workflows/planted.yml: ${forbidden[0]}`])
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true })
+    }
+  })
+
+  it('ignores unrelated identifiers that merely contain a forbidden word', () => {
+    const sandbox = mkdtempSync(join(tmpdir(), 'guard-harmless-'))
+    try {
+      execFileSync('git', ['init', '-q'], { cwd: sandbox })
+      mkdirSync(join(sandbox, '.github', 'workflows'), { recursive: true })
+      const harmless = join(sandbox, '.github', 'workflows', 'harmless.yml')
+      writeFileSync(harmless, 'name: harmless\ndispatch-channel: true\ndispatch-key: true\n')
+      execFileSync('git', ['add', '.github/workflows/harmless.yml'], { cwd: sandbox })
+      expect(scan(sandbox)).toEqual([])
     } finally {
       rmSync(sandbox, { recursive: true, force: true })
     }

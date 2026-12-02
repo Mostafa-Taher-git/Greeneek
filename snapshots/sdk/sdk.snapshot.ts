@@ -53,6 +53,7 @@ import {
 } from '@greeneek/gnk-sdk-client'
 
 const corpusRoot = fileURLToPath(new URL('../', import.meta.url))
+const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
 
 const MINIMAL_SYSTEM_PROMPT = 'You are the environment-selected minimal software engineer.'
 const MINIMAL_BASH_DESCRIPTION = `Run commands in a bash shell
@@ -464,9 +465,22 @@ async function waitForRootEvent(
   sessionId: string,
   match: (event: JsonObject) => boolean,
   observe: (notification: HarnessNotification) => void,
+  timeoutMs = 110_000,
 ): Promise<void> {
+  const deadline = Date.now() + timeoutMs
   while (true) {
-    const notification = await subscription.next()
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) {
+      throw new Error(`waitForRootEvent timed out after ${timeoutMs}ms waiting for session ${sessionId}`)
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const notification = await Promise.race([
+      subscription.next(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`waitForRootEvent timed out after ${timeoutMs}ms waiting for session ${sessionId}`)), remaining)
+      }),
+    ])
+    if (timer !== undefined) clearTimeout(timer)
     observe(notification)
     const event = notification.params.sessionId === sessionId ? notificationEvent(notification) : undefined
     if (event !== undefined && match(event)) return
@@ -507,8 +521,18 @@ async function runScenario(scenario: CorpusScenario): Promise<{
   const route = modelFromSession(primaryFixture)
   const patchRoot = join(cwd, '.snapshot-patches')
   await mkdir(patchRoot, { recursive: true })
-  const patches = authoredPatches(scenario, !recording)
-    .map((patch, index) => materializeProfilePatch(patch, cwd, patchRoot, index))
+  const replayPatches: string[] = []
+  if (!recording) {
+    const fixturePath = join(repoRoot, 'snapshots', 'replay-no-outbound-fixture.mjs').replaceAll('\\', '/')
+    const replayPatch = join(patchRoot, '00-replay-no-outbound.cordis.yml')
+    await writeFile(replayPatch, `- insert:\n    - id: replay-no-outbound\n      name: ${JSON.stringify(fixturePath)}\n`)
+    replayPatches.push(replayPatch)
+  }
+  const patches = [
+    ...replayPatches,
+    ...authoredPatches(scenario, !recording)
+      .map((patch, index) => materializeProfilePatch(patch, cwd, patchRoot, index + replayPatches.length)),
+  ]
   const assertions = SDK_ASSERTIONS[scenario.name] ?? {}
   let childSessionsRoot: string | undefined
   let childEnvironment: Record<string, string> = {}

@@ -1,11 +1,9 @@
-# Live-recording patch for a deterministic failed Greeneek search request.
+# Replay patch: the recorded session used the keyless `duckduckgo` provider and
+# captured a "No results found..." tool/result. The scenario name/comment
+# history mentions endpoint guidance; the recorded session does NOT contain a
+# keyed-endpoint 401. Do not re-record (no key). The fixture answers DuckDuckGo
+# Instant Answer and Wikipedia fallback with empty results so the provider emits
+# the recorded no-results text, and blocks every other non-loopback request.
 - insert:
     - id: web-search-error-fixture
       name: './web-search-error-fixture.mjs'
-
-- id: web-search-greeneek
-  name: '@greeneek/gnk-web-search-greeneek'
-  config:
-    apiKey: snapshot-key
-    # The fixture maps this recorded authority to its OS-assigned listener.
-    baseURL: http://127.0.0.1:43118/anthropic/v1

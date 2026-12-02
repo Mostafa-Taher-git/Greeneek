@@ -7,12 +7,9 @@ const httpMock = vi.hoisted(() => ({ createServer: vi.fn() }))
 vi.mock('node:http', () => ({ createServer: httpMock.createServer }))
 
 // Snapshot plugins are plain runtime JavaScript loaded by cordis.yml.
-// @ts-expect-error The fixture intentionally has no declaration artifact.
 import * as searchFixtureModule from '../snapshots/session/web-search-endpoint-guidance/web-search-error-fixture.mjs'
 // @ts-expect-error The fixture intentionally has no declaration artifact.
 import * as loopbackFixtureModule from '../snapshots/session/loopback-fixture-server.mjs'
-
-const RECORDED_ENDPOINT = 'http://127.0.0.1:43118/anthropic/v1/messages'
 
 interface FixturePlugin {
   readonly name: string
@@ -105,15 +102,16 @@ afterEach(() => {
 })
 
 describe('snapshot HTTP fixture lifecycle', () => {
-  it('joins search listener setup and cleanup when disposal wins the startup race', async () => {
-    const server = nextServer()
+  it('restores fetch when the search fixture fiber is disposed', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}'))
+    globalThis.fetch = fetchMock
     const ctx = new Context()
     const errors = captureErrors(ctx)
     const fiber = ctx.plugin(searchFixture)
-    await disposeWhileStarting(fiber, server)
-
-    expect(server).toMatchObject({ closed: true, connectionsClosed: true, unreferenced: true })
-    expect(globalThis.fetch).toBe(nativeFetch)
+    await fiber
+    expect(globalThis.fetch).not.toBe(fetchMock)
+    await fiber.dispose()
+    expect(globalThis.fetch).toBe(fetchMock)
     expect(errors).toEqual([])
   })
 
@@ -140,55 +138,45 @@ describe('snapshot HTTP fixture lifecycle', () => {
     expect(errors).toEqual([])
   })
 
-  it('maps every fetch input form and rejects another path on the recorded authority', async () => {
-    const server = nextServer()
-    const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => new Response('{}'))
+  it('returns canned empty DuckDuckGo/Wikipedia responses and blocks other outbound requests', async () => {
+    const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => new Response('network', { status: 500 }))
     globalThis.fetch = fetchMock
     const ctx = new Context()
     const fiber = ctx.plugin(searchFixture)
-    await server.started.promise
-    server.finishListening(54322)
     await fiber
 
     try {
-      await globalThis.fetch(RECORDED_ENDPOINT)
-      expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('http://127.0.0.1:54322/anthropic/v1/messages')
+      const ddg = await globalThis.fetch('https://api.duckduckgo.com/?q=GNK+endpoint+configuration+snapshot&format=json&no_html=1&skip_disambig=1')
+      expect(ddg.status).toBe(200)
+      await expect(ddg.json()).resolves.toMatchObject({ Answer: '', AbstractURL: '', RelatedTopics: [] })
 
-      await globalThis.fetch(new URL(RECORDED_ENDPOINT))
-      expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('http://127.0.0.1:54322/anthropic/v1/messages')
+      const wiki = await globalThis.fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=GNK&format=json&srlimit=10')
+      expect(wiki.status).toBe(200)
+      await expect(wiki.json()).resolves.toMatchObject({ query: { search: [] } })
 
-      const request = new Request(RECORDED_ENDPOINT, { method: 'POST', headers: { 'x-fixture': 'request' } })
-      await globalThis.fetch(request)
-      const mappedRequest = fetchMock.mock.calls.at(-1)?.[0]
-      expect(mappedRequest).toBeInstanceOf(Request)
-      if (!(mappedRequest instanceof Request)) throw new TypeError('mapped fetch input must be a Request')
-      expect(mappedRequest.url).toBe('http://127.0.0.1:54322/anthropic/v1/messages')
-      expect(mappedRequest.method).toBe('POST')
-      expect(mappedRequest.headers.get('x-fixture')).toBe('request')
-
+      // Hermetic replay: an unrecorded outbound request must reject
+      // deterministically and never reach the underlying fetch.
       const unrelated = new URL('https://example.test/')
-      await globalThis.fetch(unrelated)
-      expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(unrelated)
+      const callsBefore = fetchMock.mock.calls.length
+      await expect(globalThis.fetch(unrelated)).rejects.toThrow('web-search-error-fixture: snapshot replay blocks outbound request')
+      expect(fetchMock.mock.calls.length).toBe(callsBefore)
 
-      await expect(globalThis.fetch('http://127.0.0.1:43118/unexpected'))
-        .rejects.toThrow('web-search-error-fixture: unexpected URL for recorded authority')
+      // Loopback requests are allowed through to the wrapped fetch.
+      await globalThis.fetch('http://127.0.0.1:43118/anything')
+      expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('http://127.0.0.1:43118/anything')
     } finally {
       await fiber.dispose()
     }
 
     expect(globalThis.fetch).toBe(fetchMock)
-    expect(server.closed).toBe(true)
   })
 
-  it('preserves a later fetch wrapper while still closing the listener and reporting the ownership error', async () => {
-    const server = nextServer()
+  it('reports ownership error when another fetch wrapper replaces the fixture', async () => {
     const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => new Response('{}'))
     globalThis.fetch = fetchMock
     const ctx = new Context()
     const errors = captureErrors(ctx)
     const fiber = ctx.plugin(searchFixture)
-    await server.started.promise
-    server.finishListening()
     await fiber
 
     const fixtureFetch = globalThis.fetch
@@ -197,7 +185,6 @@ describe('snapshot HTTP fixture lifecycle', () => {
     await fiber.dispose()
 
     expect(globalThis.fetch).toBe(laterFetch)
-    expect(server).toMatchObject({ closed: true, connectionsClosed: true })
     expect(errors.map(String).join('\n')).toContain('web-search-error-fixture: global fetch owner changed before cleanup')
   })
 })

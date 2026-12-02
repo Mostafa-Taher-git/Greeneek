@@ -670,9 +670,13 @@ describe('headless recorded-session snapshots', () => {
         join(baseComposition.dir, 'model.cordis.yml'),
       ]
       const patchRoot = '.snapshot-patches'
-      const patches = patchSources.map((source, index) => source.endsWith('.snapshot.yml')
-        ? join(patchRoot, `${String(index)}-${basename(source)}`)
-        : source)
+      const replayNoOutboundPatch = replaying ? join(patchRoot, '00-replay-no-outbound.cordis.yml') : undefined
+      const patches = [
+        ...(replayNoOutboundPatch === undefined ? [] : [replayNoOutboundPatch]),
+        ...patchSources.map((source, index) => source.endsWith('.snapshot.yml')
+          ? join(patchRoot, `${String(index)}-${basename(source)}`)
+          : source),
+      ]
 
       let actualLogs: SessionLog[] = []
       let initialWorkspace: WorkspaceSnapshotEntry[] | undefined
@@ -718,6 +722,13 @@ describe('headless recorded-session snapshots', () => {
           },
           prepare: async (cwd) => {
             await mkdir(join(cwd, patchRoot), { recursive: true })
+            if (replayNoOutboundPatch !== undefined) {
+              const fixturePath = join(repoRoot, 'snapshots', 'replay-no-outbound-fixture.mjs').replaceAll('\\', '/')
+              await writeFile(
+                join(cwd, replayNoOutboundPatch),
+                `- insert:\n    - id: replay-no-outbound\n      name: ${JSON.stringify(fixturePath)}\n`,
+              )
+            }
             patchSources.forEach((source, index) => {
               if (source.endsWith('.snapshot.yml')) {
                 materializeProfilePatch(source, cwd, join(cwd, patchRoot), index)

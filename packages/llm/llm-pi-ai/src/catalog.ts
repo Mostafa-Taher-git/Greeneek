@@ -22,7 +22,6 @@ import type {
   Api,
   BedrockCompat,
   ChatTemplateKwargValue,
-  GoogleCompat,
   KnownApi,
   MistralConversationsCompat,
   Model,
@@ -262,8 +261,6 @@ const COMPLETIONS_COMPAT_GATE = {
   maxTokensField: 'offer',
   requiresToolResultName: 'offer',
   requiresAssistantAfterToolResult: 'offer',
-  requiresNonNullAssistantContent: 'withhold',
-  requiresToolsWithToolHistory: 'withhold',
   requiresThinkingAsText: 'offer',
   requiresReasoningContentOnAssistantMessages: 'offer',
   thinkingFormat: 'offer',
@@ -283,7 +280,6 @@ const COMPLETIONS_COMPAT_GATE = {
   supportsOpenAIGrammarTools: 'withhold',
   sendSessionAffinityHeaders: 'withhold',
   sessionAffinityFormat: 'withhold',
-  promptCacheKeyMode: 'withhold',
 } as const satisfies Record<keyof OpenAICompletionsCompat, CompatDisposition>
 
 /** Disposition of every `OpenAIResponsesCompat` field; a drift gate like the one above. */
@@ -299,7 +295,6 @@ const RESPONSES_COMPAT_GATE = {
   supportsAdditionalTools: 'withhold',
   supportsToolSearch: 'withhold',
   supportsExplicitPromptCacheMode: 'withhold',
-  promptCacheKeyMode: 'withhold',
 } as const satisfies Record<keyof OpenAIResponsesCompat, CompatDisposition>
 
 /** Disposition of every `AnthropicMessagesCompat` field; a drift gate like the one above. */
@@ -314,7 +309,6 @@ const ANTHROPIC_COMPAT_GATE = {
   supportsMidConvoSystemMessages: 'offer',
   supportsMidConvoEffort: 'offer',
   supportsMidConvoToolChanges: 'offer',
-  supportsMessageThreads: 'withhold',
   sendSessionAffinityHeaders: 'withhold',
   sessionAffinityFormat: 'withhold',
   allowedFallbackModels: 'withhold',
@@ -323,19 +317,12 @@ const ANTHROPIC_COMPAT_GATE = {
 /** Disposition of every `BedrockCompat` field; a drift gate like the one above. */
 const BEDROCK_COMPAT_GATE = {
   supportsStrictMode: 'offer',
-  supportsReasoningReplay: 'withhold',
 } as const satisfies Record<keyof BedrockCompat, CompatDisposition>
 
 /** Disposition of every `MistralConversationsCompat` field; a drift gate like the one above. */
 const MISTRAL_COMPAT_GATE = {
   supportsMidConvoSystemMessages: 'offer',
-  supportsStrictMode: 'offer',
 } as const satisfies Record<keyof MistralConversationsCompat, CompatDisposition>
-
-/** Disposition of every `GoogleCompat` field; a drift gate like the one above. */
-const GOOGLE_COMPAT_GATE = {
-  supportsStrictMode: 'offer',
-} as const satisfies Record<keyof GoogleCompat, CompatDisposition>
 
 /**
  * Every wire protocol pi-ai gives a compat type. Derived from `Model.compat`'s
@@ -363,8 +350,6 @@ const COMPAT_GATES: Readonly<Record<ApiWithCompat, Readonly<Record<string, Compa
   'anthropic-messages': ANTHROPIC_COMPAT_GATE,
   'bedrock-converse-stream': BEDROCK_COMPAT_GATE,
   'mistral-conversations': MISTRAL_COMPAT_GATE,
-  'google-generative-ai': GOOGLE_COMPAT_GATE,
-  'google-vertex': GOOGLE_COMPAT_GATE,
 }
 
 /**
@@ -453,8 +438,7 @@ export interface PiAiCompatProfile {
   thinkingTokenBudgetField?: NonNullable<OpenAICompletionsCompat['thinkingTokenBudgetField']>
   /**
    * Whether the endpoint accepts `strict` in tool definitions;
-   * `openai-completions`, the three Responses protocols,
-   * `bedrock-converse-stream`, `mistral-conversations`, `google-generative-ai`.
+   * `openai-completions`, the three Responses protocols, `bedrock-converse-stream`.
    */
   supportsStrictMode?: boolean
   /** Prompt-cache marker convention; `openai-completions`. */

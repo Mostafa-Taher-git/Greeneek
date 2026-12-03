@@ -12,7 +12,7 @@ The Advisory scan failed on high and critical lockfile advisories: `ws` memory e
 
 - Bump every direct `ws` declaration to `8.23.1`, and force the transitive `ws` copies (including happy-dom's) to the same release with a workspace override.
 - Override `cross-spawn` to `^7.1.2` for the vulnerable `>=7.0.0 <7.1.0` range.
-- Bump `@earendil-works/pi-ai` to `^1.7.0`, which moves its Google SDK to `@google/genai@3.6.1`. pi-ai 1.7.0 defaults the system-prompt role to `system` for every endpoint except OpenAI's own API; `compat.supportsDeveloperRole` still selects `developer` explicitly for private gateways. Its compat types also gained fields and Google protocol entries, so the catalog drift gates classify `promptCacheKeyMode`, `requiresNonNullAssistantContent`, `requiresToolsWithToolHistory`, `supportsMessageThreads` and `supportsReasoningReplay` as withheld, and offer `supportsStrictMode` on the Google and Mistral protocols. Withholding keeps the configurable profile surface unchanged.
+- Bump `@earendil-works/pi-ai` to `^1.7.0`, which moves its Google SDK to `@google/genai@3.6.1`. pi-ai 1.7.0 defaults the system-prompt role to `system` for every endpoint except OpenAI's own API; `compat.supportsDeveloperRole` still selects `developer` explicitly for private gateways.
 - Override `hono` to `^4.13.23`, `@hono/node-server` to `^2.1.11`, `protobufjs` to `^7.6.5`, and `vitest`, `@vitest/mocker` and `@vitest/coverage-v8` to `^4.1.12`. Every workspace `vitest` declaration moves to `^4.1.12` so the Dependabot family lockstep gate sees one version per family.
 - Pin `tar` to `7.5.24` for electron-builder, dmg-builder and node-gyp, and record the remaining tar advisories in `auditConfig.ignoreGhsas` with a 2027-06-01 review date.
 

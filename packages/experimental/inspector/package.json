@@ -40,7 +40,7 @@
     "@greeneek/gnk-brand": "workspace:^",
     "@greeneek/gnk-util-crypto": "workspace:^",
     "@greeneek/schemastery": "workspace:^",
-    "ws": "^8.21.0"
+    "ws": "^8.23.1"
   },
   "peerDependencies": {
     "@greeneek/cordis": "workspace:^",

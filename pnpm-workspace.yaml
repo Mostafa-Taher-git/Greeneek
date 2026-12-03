@@ -21,6 +21,34 @@ linkWorkspacePackages: true
 # stamp is stale after moving or repairing links.
 verifyDepsBeforeRun: false
 
+# Tar 8 is a new API: it removes callbacks and Node streams, and node-gyp
+# 12.4.0 still feeds `tar.extract()` into `pipeline()`. The desktop build never
+# rebuilds native modules, so tar is reachable only from electron-builder and
+# dmg-builder extracting the pinned Electron distribution and app staging, not
+# from user input. These advisories need a tar 8 release in electron-builder and
+# node-gyp; review when either ships one, and no later than 2027-06-01.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-25mm-r35j-6hgm
+    - GHSA-3wwj-8j6r-q339
+    - GHSA-4pf9-5fpx-xmr6
+    - GHSA-6wwr-g865-f46r
+    - GHSA-72fp-85cc-g945
+    - GHSA-7c32-79xj-j3jp
+    - GHSA-98v3-7xjr-fg83
+    - GHSA-9hmx-4f52-v64x
+    - GHSA-ffhw-4r4q-5cwv
+    - GHSA-gvrf-jx37-rjv5
+    - GHSA-hqgx-p3r3-2cfg
+    - GHSA-jmj2-9c5q-vw73
+    - GHSA-mhqm-9wj8-w7r4
+    - GHSA-mpg7-vg3p-wc3m
+    - GHSA-p96f-8xj2-g85p
+    - GHSA-qv2w-fc3h-pm27
+    - GHSA-rgjp-p5j7-w36x
+    - GHSA-wpwg-r92p-fjjh
+    - GHSA-xm6h-2993-3ch9
+
 overrides:
   # Single patched Vite line for every transitive consumer (vitest, plugins).
   vite: '8.1.7'
@@ -32,6 +60,7 @@ overrides:
   # (its child is real Node, nothing native compiles), so the registry
   # release satisfies the install without changing any executed code path.
   '@electron/node-gyp': '10.2.0-electron.2'
+  '@hono/node-server@<2.1.11': ^2.1.11
   # Client packages still declare react/react-dom ^18 ranges (pre-rebrand),
   # while the tree ships and runs 19: pnpm then installs both majors and
   # peer slots split, so component tests die on duplicate-React errors.
@@ -59,6 +88,7 @@ overrides:
   browserslist@<=4.28.6: ^4.28.7
   builder-util-runtime@<9.7.0: ^9.7.0
   compression@<1.8.2: ^1.8.2
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.2
   electron@>=43.0.0-alpha.1 <43.4.1: ^43.4.1
   electron@>=43.0.0-alpha.1 <43.8.1: ^43.8.1
   electron@>=43.0.0-beta.1 <43.5.0: ^43.5.0
@@ -72,6 +102,7 @@ overrides:
   follow-redirects@>=1.16.0 <=1.16.1: ^1.16.2
   happy-dom@<=20.14.6: ^20.14.7
   happy-dom@>=17.0.0 <=21.0.3: ^21.0.4
+  hono@<4.13.23: ^4.13.23
   ip-address@<=10.3.0: ^10.3.1
   js-yaml@>=4.0.0 <4.3.0: ^4.3.0
   js-yaml@>=4.0.0 <4.3.1: ^4.3.1
@@ -81,19 +112,14 @@ overrides:
   pnpm@>=11.0.0 <11.11.0: ^11.11.0
   pnpm@>=11.0.0 <11.8.0: ^11.8.0
   postcss@<=8.5.17: ^8.5.18
+  protobufjs@<7.6.5: ^7.6.5
   proxy-addr@>=1.1.0 <2.0.8: ^2.0.8
   sharp@<0.35.4: ^0.35.4
   sharp@<0.35.5: ^0.35.5
   source-map-js@>=1.0.0 <1.2.2: ^1.2.2
-  tar@<7.5.7: ^7.5.7
-  tar@<7.5.8: ^7.5.8
-  tar@<=7.5.10: ^7.5.11
-  tar@<=7.5.17: ^7.5.18
-  tar@<=7.5.18: ^7.5.19
-  tar@<=7.5.2: ^7.5.3
-  tar@<=7.5.20: ^7.5.21
-  tar@<=7.5.3: ^7.5.4
-  tar@<=7.5.9: ^7.5.10
+  # One patched tar 7 line for electron-builder, dmg-builder and node-gyp.
+  # Tar 8 is a new API; see auditConfig for the dated exception.
+  tar: '7.5.24'
   undici@>=7.0.0 <7.29.0: ^7.29.0
   undici@>=7.0.0 <7.29.1: ^7.29.1
   undici@>=7.0.0 <7.30.1: ^7.30.1
@@ -102,6 +128,9 @@ overrides:
   undici@>=8.0.0 <8.10.2: ^8.10.2
   undici@>=8.0.0 <8.12.2: ^8.12.2
   undici@>=8.10.0 <8.10.2: ^8.10.2
+  vitest@<4.1.12: ^4.1.12
+  '@vitest/mocker@<4.1.12': ^4.1.12
+  ws@<8.23.1: 8.23.1
 
 peerDependencyRules:
   allowedVersions:

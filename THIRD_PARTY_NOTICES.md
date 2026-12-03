@@ -195,6 +195,7 @@ External packages **directly declared** only by repository tooling, test infrast
 | [`oxlint`](https://github.com/oxc-project/oxc) | MIT |
 | [`oxlint-tsgolint`](https://github.com/oxc-project/tsgolint) | MIT |
 | [`publint`](https://github.com/publint/publint) | MIT |
+| [`saxes`](https://github.com/lddubeau/saxes) | ISC |
 | [`smol-toml`](https://github.com/squirrelchat/smol-toml) | BSD-3-Clause |
 | [`spdx-expression-parse`](https://github.com/jslicense/spdx-expression-parse.js) | MIT |
 | [`tailwindcss`](https://github.com/tailwindlabs/tailwindcss) | MIT |

@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { unzipSync, strFromU8 } from 'fflate'
+import { SaxesParser } from 'saxes'
 
 const WORKFLOWS = [
   '348713640', // CI
@@ -48,15 +49,32 @@ const required = [
 ]
 
 const sheets = Object.keys(zip).filter(name => /^xl\/worksheets\/sheet\d+\.xml$/.test(name))
+
+// The row reader below is regex-based so the gate needs no spreadsheet
+// service. That reader still finds every row in a workbook whose sheet XML is
+// malformed, so parse each sheet with a strict XML parser first: Excel and
+// openpyxl reject such a file even though the row checks would pass.
+function assertWellFormedSheet(name, content) {
+  try {
+    new SaxesParser({ xmlns: false }).write(content).close()
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    console.error(`verify-ci-ledger: malformed XML in ${name}: ${reason}`)
+    process.exit(1)
+  }
+}
+
+for (const name of sheets) assertWellFormedSheet(name, xml(name))
 let header = null
 let rows = []
 for (const name of sheets) {
   const parsed = [...xml(name).matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map(match => {
-    const cells = [...match[1].matchAll(/<c[^>]*?(?:t="([^"]*)")?[^>]*>([\s\S]*?)<\/c>/g)]
+    const cells = [...match[1].matchAll(/<c[^>]*?(?:t="([^"]*)")?[^>]*?(?:\/>|>([\s\S]*?)<\/c>)/g)]
     return cells.map(cell => {
-      const raw = (cell[2].match(/<v>([\s\S]*?)<\/v>/)
-        ?? cell[2].match(/<t[^>]*>([\s\S]*?)<\/t>/)
-        ?? cell[2].match(/<is><t[^>]*>([\s\S]*?)<\/t><\/is>/))?.[1] ?? ''
+      const body = cell[2] ?? ''
+      const raw = (body.match(/<v>([\s\S]*?)<\/v>/)
+        ?? body.match(/<t[^>]*>([\s\S]*?)<\/t>/)
+        ?? body.match(/<is><t[^>]*>([\s\S]*?)<\/t><\/is>/))?.[1] ?? ''
       return cell[1] === 's' ? (shared[Number(raw)] ?? '') : decode(raw)
     })
   })

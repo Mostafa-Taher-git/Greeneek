@@ -12,7 +12,7 @@ The Advisory scan failed on high and critical lockfile advisories: `ws` memory e
 
 - Bump every direct `ws` declaration to `8.23.1`, and force the transitive `ws` copies (including happy-dom's) to the same release with a workspace override.
 - Override `cross-spawn` to `^7.1.2` for the vulnerable `>=7.0.0 <7.1.0` range.
-- Bump `@earendil-works/pi-ai` to `^1.7.0`, which moves its Google SDK to `@google/genai@3.6.1`. pi-ai 1.7.0 defaults the system-prompt role to `system` for every endpoint except OpenAI's own API; `compat.supportsDeveloperRole` still selects `developer` explicitly for private gateways.
+- Cover `hono`, `@hono/node-server` and `protobufjs` reached through `@earendil-works/pi-ai` with workspace overrides rather than a pi-ai bump; the `@earendil-works/pi-ai ^1.3.0` range is left unchanged.
 - Override `hono` to `^4.13.23`, `@hono/node-server` to `^2.1.11`, `protobufjs` to `^7.6.5`, and `vitest`, `@vitest/mocker` and `@vitest/coverage-v8` to `^4.1.12`. Every workspace `vitest` declaration moves to `^4.1.12` so the Dependabot family lockstep gate sees one version per family.
 - Pin `tar` to `7.5.24` for electron-builder, dmg-builder and node-gyp, and record the remaining tar advisories in `auditConfig.ignoreGhsas` with a 2027-06-01 review date.
 
@@ -27,5 +27,5 @@ The tar exception is required because tar 8 is a new API: it removes callbacks a
 ## Consequences
 
 - The Advisory scan can pass while the tar exception is in force; the workspace config is the single owner of the ignored ids.
-- `@earendil-works/pi-ai` now tracks 1.7.0, so the adapter and its recorded tests move with that SDK.
+- `@earendil-works/pi-ai` stays on its `^1.3.0` range; the pi-ai 1.7.0 bump was reverted because it pulled in compat-type drift and changed provider-catalog display names unrelated to these advisories.
 - The dependabot ignore dates for vitest remain 2026-12-15; this change stays on vitest 4.1.x and does not reopen the vitest 5 migration.

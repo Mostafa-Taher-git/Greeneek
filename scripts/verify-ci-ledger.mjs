@@ -69,11 +69,12 @@ let header = null
 let rows = []
 for (const name of sheets) {
   const parsed = [...xml(name).matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map(match => {
-    const cells = [...match[1].matchAll(/<c[^>]*?(?:t="([^"]*)")?[^>]*>([\s\S]*?)<\/c>/g)]
+    const cells = [...match[1].matchAll(/<c[^>]*?(?:t="([^"]*)")?[^>]*?(?:\/>|>([\s\S]*?)<\/c>)/g)]
     return cells.map(cell => {
-      const raw = (cell[2].match(/<v>([\s\S]*?)<\/v>/)
-        ?? cell[2].match(/<t[^>]*>([\s\S]*?)<\/t>/)
-        ?? cell[2].match(/<is><t[^>]*>([\s\S]*?)<\/t><\/is>/))?.[1] ?? ''
+      const body = cell[2] ?? ''
+      const raw = (body.match(/<v>([\s\S]*?)<\/v>/)
+        ?? body.match(/<t[^>]*>([\s\S]*?)<\/t>/)
+        ?? body.match(/<is><t[^>]*>([\s\S]*?)<\/t><\/is>/))?.[1] ?? ''
       return cell[1] === 's' ? (shared[Number(raw)] ?? '') : decode(raw)
     })
   })

@@ -54,7 +54,7 @@
     "@greeneek/gnk-deque": "workspace:^",
     "@greeneek/gnk-timeout": "workspace:^",
     "@greeneek/schemastery": "workspace:^",
-    "ws": "^8.21.0",
+    "ws": "^8.23.1",
     "@greeneek/gnk-typert-protocol": "workspace:^"
   },
   "peerDependencies": {

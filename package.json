@@ -17,13 +17,9 @@
     "website"
   ],
   "scripts": {
-    "rebrand:dry": "node scripts/rebrand/rebrand.mjs --dry",
-    "rebrand:apply": "node scripts/rebrand/rebrand.mjs && node scripts/rebrand/rename-paths.mjs",
-    "rebrand:rename-paths": "node scripts/rebrand/rename-paths.mjs",
-    "rebrand:verify": "node scripts/rebrand/verify-residue.mjs",
-    "rebrand:egress": "node scripts/rebrand/verify-egress.mjs",
-    "rebrand:capture-after": "node scripts/rebrand/capture-surface.mjs .rebrand/after",
-    "rebrand:parity": "node scripts/rebrand/parity-check.mjs",
+    "brand:attribution": "node scripts/brand/verify-attribution.mjs",
+    "brand:residue": "node scripts/brand/verify-residue.mjs",
+    "brand:egress": "node scripts/brand/verify-egress.mjs",
     "build": "tsx scripts/build.ts",
     "build:official": "tsx scripts/build.ts --profile official",
     "build:lib": "npm run build:lib:host && npm run build:lib:client",

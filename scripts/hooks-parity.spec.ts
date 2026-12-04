@@ -58,7 +58,7 @@ function runResidueVerifier(contents: string): { status: number | null; output: 
     writeFileSync(resolve(dir, 'fixture.txt'), contents)
     git(['add', '-A'])
     git(['commit', '-m', 'fixture'])
-    const run = spawnSync(process.execPath, [resolve(root, 'scripts/rebrand/verify-residue.mjs')], {
+    const run = spawnSync(process.execPath, [resolve(root, 'scripts/brand/verify-residue.mjs')], {
       cwd: dir,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],

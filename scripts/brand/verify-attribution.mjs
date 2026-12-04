@@ -4,7 +4,7 @@
 // drops the sources/attribution section, or when the notices file loses the
 // upstream-harness disclosure.
 //
-//   node scripts/rebrand/verify-attribution.mjs
+//   node scripts/brand/verify-attribution.mjs
 import { readFileSync } from 'node:fs'
 
 const REQUIRED = [

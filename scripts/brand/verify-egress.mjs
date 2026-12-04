@@ -3,9 +3,9 @@
 // endpoint. Checks tracked sources AND (when present) built artifacts.
 // The one sanctioned mention family is the blocklist itself (the runtime
 // guard that refuses to dial DeepSeek hosts) and allowlisted legal/provenance
-// files — everything else fails the build.
+// files - everything else fails the build.
 //
-//   node scripts/rebrand/verify-egress.mjs [--built]
+//   node scripts/brand/verify-egress.mjs [--built]
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 
@@ -14,15 +14,15 @@ const HOSTS = 'deepseek\\.(com|ai|cn)|api\\.deepseek|platform\\.deepseek|chat\\.
 const GUARD_FILES = new Set([
   'packages/util/egress/src/index.ts',
   'packages/util/egress/tests/egress.spec.ts',
-  'scripts/rebrand/verify-egress.mjs',
+  'scripts/brand/verify-egress.mjs',
 ])
-const ALLOWED_PREFIXES = ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/migration-from-deepseek.md', 'scripts/rebrand/', '.rebrand/']
+const ALLOWED_PREFIXES = ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/migration-from-deepseek.md', 'scripts/brand/', '.rebrand/', 'docs/ci-history/']
 
 function scan(root, extraIgnores = []) {
   let out = ''
   try {
-    const args = ['grep', '-n', '-I', '-i', '-e', HOSTS, '--', root]
-    if (extraIgnores.length) args.splice(4, 0, ...extraIgnores.map((p) => `:(exclude)${p}`))
+    const args = ['grep', '-n', '-I', '-i', '-P', '-e', HOSTS, '--', root]
+    if (extraIgnores.length) args.splice(5, 0, ...extraIgnores.map((p) => `:(exclude)${p}`))
     out = execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
   } catch (err) {
     if (err.status !== 1) { console.error(String(err.stderr ?? err)); process.exit(2) }

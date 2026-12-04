@@ -3,7 +3,7 @@
 // allowlist still contains a brand token. `dsh` is checked at word
 // boundaries only, exactly like the rename rules (protects `handshake`).
 //
-//   node scripts/rebrand/verify-residue.mjs
+//   node scripts/brand/verify-residue.mjs
 import { execFileSync } from 'node:child_process'
 import { RESIDUE_ALLOWLIST } from './mapping.mjs'
 

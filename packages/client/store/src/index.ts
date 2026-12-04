@@ -135,54 +135,24 @@ export function createSnapshotStore<T>(
   }
 }
 
-/** Prefix every current persisted key starts with. */
-const CURRENT_STORAGE_PREFIX = 'gnk.'
 /**
- * Pre-rebrand key prefix. The brand move renamed every persisted key from
- * `dsh.*` to `gnk.*`; a browser that still only holds legacy entries would // rebrand:keep
- * otherwise silently lose its theme, locale, layout, and drafts. Reads fall
- * through to the legacy key once and publish the value under the current key,
- * so the next load is a direct hit. The legacy entry is deliberately kept —
- * rolling back to an old build must still find its state.
- */
-const LEGACY_STORAGE_PREFIX = 'dsh.' // rebrand:keep
-
-/**
- * Resolve one persisted localStorage value with the pre-rebrand key as a
- * read-through fallback for current-prefixed keys.
+ * Resolve one persisted localStorage value.
  * @param key - storage key the caller wants.
- * @returns the stored string, or `null` when neither key holds a value.
+ * @returns the stored string, or `null` when no value holds it.
  */
 export function readPersistedKey(key: string): string | null {
   if (typeof localStorage === 'undefined') return null
-  const raw = localStorage.getItem(key)
-  if (raw !== null) return raw
-  if (!key.startsWith(CURRENT_STORAGE_PREFIX)) return null
-  const legacyRaw = localStorage.getItem(LEGACY_STORAGE_PREFIX + key.slice(CURRENT_STORAGE_PREFIX.length))
-  if (legacyRaw !== null) {
-    try {
-      localStorage.setItem(key, legacyRaw)
-    } catch {
-      /* v8 ignore next -- a quota/private-mode write failure only skips migration; this read still succeeded */
-      // Persistence disabled for the migration write, not for the read.
-    }
-  }
-  return legacyRaw
+  return localStorage.getItem(key)
 }
 
 /**
- * Delete a persisted key and, for current-prefixed keys, its pre-rebrand
- * alias — otherwise a cleared value would resurrect from the legacy entry on
- * the next read-through.
+ * Delete a persisted key.
  * @param key - storage key the caller wants gone.
  */
 export function clearPersistedKey(key: string): void {
   if (typeof localStorage === 'undefined') return
   try {
     localStorage.removeItem(key)
-    if (key.startsWith(CURRENT_STORAGE_PREFIX)) {
-      localStorage.removeItem(LEGACY_STORAGE_PREFIX + key.slice(CURRENT_STORAGE_PREFIX.length))
-    }
   } catch {
     // Storage failures (private mode, quota teardown races) only skip
     // cleanup — the same non-fatal contract as attachPersistence.

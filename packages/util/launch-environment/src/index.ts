@@ -96,37 +96,10 @@ export function createLaunchEnvironmentSnapshot(layers: readonly LaunchEnvironme
     }
     return undefined
   }
-  /**
-   * Pre-rebrand environment names remain readable for one release cycle.
- * `GNK_*` falls through to `DSH_*` and `GREENEEK_*` to `DEEPSEEK_*`; the // rebrand:keep
-   * legacy spelling is consulted only after every layer misses the canonical
-   * name, so it can never shadow a current variable — only rescue an install
-   * that has not moved yet. Each legacy variable warns once per process.
-   * Support for the old prefixes ends in v1.0.
-   */
-  const legacyAlias = (name: string): string | undefined => // rebrand:keep
-    name.startsWith('GNK_') ? 'DSH_' + name.slice(4) /* rebrand:keep */
-      : name.startsWith('GREENEEK_') ? 'DEEPSEEK_' + name.slice(9) /* rebrand:keep */
-        : undefined
-  const warned = new Set<string>()
-  const getWithLegacy = (name: string, sources: readonly LaunchEnvironmentSource[]): LaunchEnvironmentEntry | undefined => {
-    const direct = getFrom(name, sources)
-    if (direct !== undefined) return direct
-    const alias = legacyAlias(name)
-    if (alias === undefined) return undefined
-    const legacy = getFrom(alias, sources)
-    if (legacy === undefined) return undefined
-    if (!warned.has(alias)) {
-      warned.add(alias)
-      console.warn(`${alias} is deprecated; set ${name} instead (support for the old name ends in v1.0)`)
-    }
-    return legacy
-  }
   return {
-    get: name => getWithLegacy(name, SOURCE_ORDER),
-    getFrom: getWithLegacy,
-  }
-}
+    get: name => getFrom(name, SOURCE_ORDER),
+    getFrom,
+  }}
 
 /** Context slot the launcher fills with this run's snapshot before any config entry mounts. */
 export const GNK_LAUNCH_ENVIRONMENT_KEY = 'launchEnvironment'

@@ -42,7 +42,7 @@ import { mkdir, readFile, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { Document, isMap, isScalar, parseDocument, type YAMLError } from 'yaml'
 import { withFileLock, writeFileAtomic } from '@greeneek/gnk-atomic-write'
-import { canonicalizeWatchPath, legacyHomeConfig, resolveGnkHome } from '@greeneek/gnk-home-paths'
+import { canonicalizeWatchPath, resolveGnkHome } from '@greeneek/gnk-home-paths'
 import { launchEnvironmentOf } from '@greeneek/gnk-launch-environment'
 import { CredentialProvider, credentialRef, parseCredentialKey } from '@greeneek/gnk-credentials'
 import type {
@@ -87,7 +87,7 @@ interface ResolvedSpec {
  */
 export function resolveSpec(config: Config): ResolvedSpec {
   return {
-    filename: resolve(config.path ?? join(resolveGnkHome(config.gnkHome ?? legacyHomeConfig(config)), CREDENTIALS_FILENAME)),
+    filename: resolve(config.path ?? join(resolveGnkHome(config.gnkHome), CREDENTIALS_FILENAME)),
     watch: config.watch ?? true,
     debounceMs: config.debounceMs ?? 100,
   }

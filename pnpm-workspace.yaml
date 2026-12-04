@@ -50,6 +50,8 @@ auditConfig:
     - GHSA-xm6h-2993-3ch9
 
 overrides:
+  # GHSA-hrxw-jjj6-2g2j: patched dompurify >=3.5.0 (mermaid transitive); 3.5.1 inside caret.
+  dompurify@<3.5.0: ^3.5.1
   # Single patched Vite line for every transitive consumer (vitest, plugins).
   vite: '8.1.7'
   zod: '4.6.6'

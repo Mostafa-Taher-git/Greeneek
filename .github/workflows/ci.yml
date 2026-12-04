@@ -78,6 +78,7 @@ jobs:
         env:
           GNK_SNAPSHOT: replay
       - run: pnpm run hygiene
+      - run: pnpm run test:docs
       - name: Release identity consistency
         run: pnpm exec tsx scripts/verify-release-consistency.ts
       # The ledger is audited by .github/workflows/ledger-audit.yml (scheduled

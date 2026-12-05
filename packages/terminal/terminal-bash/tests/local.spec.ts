@@ -208,10 +208,13 @@ describe.skipIf(process.platform === 'win32')('terminal-bash real shell', () => 
     const readerPidFile = join(root, 'tty-reader.pid')
 
     const waiting = ctx.terminals.startSend(agent, created.sessionId, {
-      text: `bash -c 'exec </dev/tty; printf "%s" "$BASHPID" > "$1"; printf "WAITING\\n"; read -r answer; printf "ANSWER=%s\\n" "$answer"' gnk "${readerPidFile}"`,
+      // Split the marker so the echoed command line (which readline wraps with
+      // a `<` scroll indicator) can never satisfy the wait: only the executed
+      // printf emits the contiguous text.
+      text: `bash -c 'exec </dev/tty; printf "%s" "$BASHPID" > "$1"; printf "WAIT""ING\\n"; read -r answer; printf "ANSWER=%s\\n" "$answer"' gnk "${readerPidFile}"`,
       submit: true,
     })
-    await waitForOutput(waiting, 'WAITING')
+    await waitForOutput(waiting, 'WAITING', 8_000)
     const result = await waiting.done
     const readerPid = Number(readFileSync(readerPidFile, 'utf8'))
     expect(readerPid).toBeGreaterThan(0)

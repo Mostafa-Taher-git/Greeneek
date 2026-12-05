@@ -4,7 +4,7 @@ Date: 2026-11-29. This report supersedes the earlier v0.8.8 snapshot anddescribe
 
 ## CURRENT STATUS (2026-12-05)
 
-- **Stage 1: CLOSED. Stage 2: CLOSED. Stage 3: archive committed and 971 Actions runs deleted; post-deletion audit pending. Stage 4: not started.**
+- **Stage 1: CLOSED. Stage 2: CLOSED. Stage 3: CLOSED (post-deletion Ledger audit #18 green). Stage 4: desktop 0.8.10 released; landing pin in review.**
 - Main CI is green at `1c9afa79` (CI #785, `47517820476`) and `db549c60` (CI #783, `47516025810`).
 - Stage 2 PRs merged: #152 (C1a), #153 (C1b report), #154 (PR E), #155 (dompurify override), #156 (PR F), #158 (replay egress responder registry, `581c6313`), #159 (agent-team teardown disposal, `c2b643c2`), #160 (agent-team admission assertion, `f57521ae`), #157 (jsonl fsync fault scope, `f9f50095`), #161 (bookkeeping and ledger backfill, `56aefdd8`) and #162 (tar advisory exception, `026b5421`).
 - Stage 2 gate evidence: brand sweep green (attribution, residue, egress); the codemod-return guard fails when `scripts/rebrand/mapping.mjs` reappears and passes without it; `test:docs` 14 gates; `doc-sync` 32 gates; the full local `pnpm run test` had only Windows full-load flakes that pass standalone and are documented in [testing.md](../testing.md).
@@ -173,4 +173,15 @@ Pushed `f407b520..de7d55a7 main -> main`. Working tree clean. No force-push, no 
 - **Archive-aware gate:** `scripts/ci-ledger-archive.mjs` (spec `scripts/ci-ledger-archive.spec.ts`) is applied by `scripts/verify-ci-ledger.mjs`: a ledger row whose run is no longer live must exist in the archive. Ledger audit #17 (`47552111955`) was green on the manifest branch before deletion.
 - **Deletion:** executed against the manifest on 2026-12-05: **971 deleted, 0 failed**. `docs/ci-history/archive/deletion-log.tsv` records every id; the log matches the manifest exactly (971/971, no missing or extra ids).
 - **Preserved:** every successful run of a live workflow, all releases and assets, tags, branches, PRs, issues, accounts, settings and secrets. Only the manifest's Actions runs were deleted.
-- **Verification:** `node scripts/verify-ci-ledger.mjs greeneek-ci-failures.xlsx` passes after deletion with the archive check active (947 ledger rows; three live non-green runs remain, all with rows). The post-deletion Ledger audit on main is the final check.
+- **Verification:** `node scripts/verify-ci-ledger.mjs greeneek-ci-failures.xlsx` passes after deletion with the archive check active (947 ledger rows; three live non-green runs remain, all with rows). The post-deletion Ledger audit #18 (`47560004725`) is green on main.
+
+### Stage 4 - Desktop release 0.8.10 (2026-12-05)
+
+- **Version:** next unused desktop version after `desktop-v0.8.9` and its rc tags: `desktop-v0.8.10`.
+- **Verified commit:** `42216030` (main CI #810 `47559984380`, green after its `ci (22)` rerun).
+- **Rehearsal:** tag `desktop-v0.8.10-rc1` on `42216030`; Desktop release run #24 (`47562842252`) built and verified Windows x64 and Linux x64, assembled the manifest and skipped publish (pre-release version).
+- **Release:** tag `desktop-v0.8.10` on `42216030`; run #25 (`47565575621`) green through publish. Release: https://github.com/Mostafa-Taher-git/Greeneek/releases/tag/desktop-v0.8.10
+- **Assets and checksums:** Windows NSIS exe 242,988,153 bytes sha256 `b76f4ea8dc87e24ab2e846ef08f77b73431c7d56c8958a19181a0305a0497328`; AppImage 205,709,194 bytes sha256 `585878874b1b2f7db61d2f16e488705f179340d838c077d08801572e699538b8`; deb 314,992,134; zip 311,881,155; plus blockmap, zsync, `latest.yml`, `latest-linux.yml`, `release-manifest.json` and `SHA256SUMS`. Downloaded exe and AppImage match `SHA256SUMS`.
+- **Updater:** `latest.yml` names 0.8.10 (exe sha512 `Qz3XU5...`), `latest-linux.yml` names 0.8.10 (AppImage sha512 `mX7vyT...`).
+- **Website:** landing pin `desktop-v0.8.10`; all four installer URLs return HTTP 200 (`desktop-downloads.mjs`).
+- **Real update transfer (0.8.9 -> 0.8.10), measured from the published blockmaps by excluding unchanged chunk checksums and cross-checked against the installers:** Windows 38.47 MiB total (38.24 MiB changed chunks + 0.23 MiB blockmap) against a 231.73 MiB full installer; Linux 125.91 MiB total (125.57 MiB changed blocks + 0.34 MiB zsync control) against a 196.18 MiB full AppImage. The metadata file size is not the measure; sampled matched chunks are byte-identical between the installers and sampled changed chunks are absent from the old one.

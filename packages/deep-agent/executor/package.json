@@ -1,6 +1,6 @@
 {
   "name": "@greeneek/gnk-deep-agent-executor",
-  "version": "0.8.9",
+  "version": "0.8.10",
   "publishConfig": { "access": "public" },
   "repository": {
     "type": "git",

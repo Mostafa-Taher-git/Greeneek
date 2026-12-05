@@ -1,7 +1,7 @@
 {
   "name": "@greeneek/gnk-goal",
   "description": "Event-sourced same-session goal state and lifecycle service for the Greeneek Harness",
-  "version": "0.8.9",
+  "version": "0.8.10",
   "publishConfig": {
     "access": "public"
   },

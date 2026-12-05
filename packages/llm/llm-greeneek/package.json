@@ -1,7 +1,7 @@
 {
   "name": "@greeneek/gnk-llm-greeneek",
   "description": "Greeneek chat-completions adapter for the Greeneek Harness LLM seam",
-  "version": "0.8.9",
+  "version": "0.8.10",
   "publishConfig": {
     "access": "public"
   },

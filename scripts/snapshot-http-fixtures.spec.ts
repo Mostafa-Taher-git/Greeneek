@@ -8,6 +8,7 @@ vi.mock('node:http', () => ({ createServer: httpMock.createServer }))
 
 // Snapshot plugins are plain runtime JavaScript loaded by cordis.yml.
 import * as searchFixtureModule from '../snapshots/session/web-search-endpoint-guidance/web-search-error-fixture.mjs'
+import * as replayGuardModule from '../snapshots/replay-no-outbound-fixture.mjs'
 // @ts-expect-error The fixture intentionally has no declaration artifact.
 import * as loopbackFixtureModule from '../snapshots/session/loopback-fixture-server.mjs'
 
@@ -25,6 +26,7 @@ interface LoopbackFixtureOptions {
 }
 
 const searchFixture = searchFixtureModule as unknown as FixturePlugin
+const replayGuard = replayGuardModule as unknown as FixturePlugin
 const typedLoopbackFixtureModule = loopbackFixtureModule as unknown as {
   readonly applyLoopbackServerEffect: (ctx: Context, options: LoopbackFixtureOptions) => Promise<void>
 }
@@ -102,12 +104,12 @@ afterEach(() => {
 })
 
 describe('snapshot HTTP fixture lifecycle', () => {
-  it('restores fetch when the search fixture fiber is disposed', async () => {
+  it('restores fetch when the replay guard fiber is disposed', async () => {
     const fetchMock = vi.fn(async () => new Response('{}'))
     globalThis.fetch = fetchMock
     const ctx = new Context()
     const errors = captureErrors(ctx)
-    const fiber = ctx.plugin(searchFixture)
+    const fiber = ctx.plugin(replayGuard)
     await fiber
     expect(globalThis.fetch).not.toBe(fetchMock)
     await fiber.dispose()
@@ -142,8 +144,10 @@ describe('snapshot HTTP fixture lifecycle', () => {
     const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => new Response('network', { status: 500 }))
     globalThis.fetch = fetchMock
     const ctx = new Context()
-    const fiber = ctx.plugin(searchFixture)
-    await fiber
+    const guardFiber = ctx.plugin(replayGuard)
+    await guardFiber
+    const fixtureFiber = ctx.plugin(searchFixture)
+    await fixtureFiber
 
     try {
       const ddg = await globalThis.fetch('https://api.duckduckgo.com/?q=GNK+endpoint+configuration+snapshot&format=json&no_html=1&skip_disambig=1')
@@ -156,35 +160,36 @@ describe('snapshot HTTP fixture lifecycle', () => {
 
       // Hermetic replay: an unrecorded outbound request must reject
       // deterministically and never reach the underlying fetch.
-      const unrelated = new URL('https://example.test/')
+      const unrelated = new URL('https://example.com/')
       const callsBefore = fetchMock.mock.calls.length
-      await expect(globalThis.fetch(unrelated)).rejects.toThrow('web-search-error-fixture: snapshot replay blocks outbound request')
+      await expect(globalThis.fetch(unrelated)).rejects.toThrow('snapshot replay blocks outbound request')
       expect(fetchMock.mock.calls.length).toBe(callsBefore)
 
       // Loopback requests are allowed through to the wrapped fetch.
       await globalThis.fetch('http://127.0.0.1:43118/anything')
       expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('http://127.0.0.1:43118/anything')
     } finally {
-      await fiber.dispose()
+      await fixtureFiber.dispose()
+      await guardFiber.dispose()
     }
 
     expect(globalThis.fetch).toBe(fetchMock)
   })
 
-  it('reports ownership error when another fetch wrapper replaces the fixture', async () => {
+  it('reports ownership error when another fetch wrapper replaces the replay guard', async () => {
     const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => new Response('{}'))
     globalThis.fetch = fetchMock
     const ctx = new Context()
     const errors = captureErrors(ctx)
-    const fiber = ctx.plugin(searchFixture)
+    const fiber = ctx.plugin(replayGuard)
     await fiber
 
-    const fixtureFetch = globalThis.fetch
-    const laterFetch = vi.fn((input: string | URL | Request, init?: RequestInit) => fixtureFetch(input, init))
+    const guardFetch = globalThis.fetch
+    const laterFetch = vi.fn((input: string | URL | Request, init?: RequestInit) => guardFetch(input, init))
     globalThis.fetch = laterFetch
     await fiber.dispose()
 
     expect(globalThis.fetch).toBe(laterFetch)
-    expect(errors.map(String).join('\n')).toContain('web-search-error-fixture: global fetch owner changed before cleanup')
+    expect(errors.map(String).join('\n')).toContain('replay-no-outbound-fixture: global fetch owner changed before cleanup')
   })
 })

@@ -6,7 +6,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { mapDuckDuckGoResponse, mapWikipediaResponse } from '../packages/web/web-search-duckduckgo/src/provider.ts'
 import type { DuckDuckGoSearchResponse, WikipediaSearchResponse } from '../packages/web/web-search-duckduckgo/src/types.ts'
-import { apply } from '../snapshots/session/web-search-endpoint-guidance/web-search-error-fixture.mjs'
+import { apply as applyGuard } from '../snapshots/replay-no-outbound-fixture.mjs'
+import { apply as applySearchFixture } from '../snapshots/session/web-search-endpoint-guidance/web-search-error-fixture.mjs'
 
 type FetchArgs = Parameters<typeof fetch>
 const REAL_ORIGINAL = globalThis.fetch
@@ -21,8 +22,12 @@ function urlOf(input: FetchArgs[0]): string {
   return input.url
 }
 
-async function applyFixture(capture: string[]) {
-  // Stand-in for the real network: record calls, never reach it. The fixture
+/**
+ * Apply the guard and the search fixture in a chosen order, mirroring the
+ * concurrent Cordis mount that made the old two-wrapper arrangement racy.
+ */
+async function applyReplay(capture: string[], order: 'guard-first' | 'fixture-first' = 'guard-first') {
+  // Stand-in for the real network: record calls, never reach it. The guard
   // wraps THIS as `originalFetch`, so any passthrough is observable.
   const original = async (input: FetchArgs[0]): Promise<Response> => {
     const url = urlOf(input)
@@ -30,21 +35,24 @@ async function applyFixture(capture: string[]) {
     return new Response('', { status: 500 })
   }
   globalThis.fetch = original
-  let dispose: (() => Promise<void> | void) | undefined
+  const disposers: Array<() => Promise<void> | void> = []
   const ctx = {
     effect: async (fn: () => Promise<unknown>) => {
       const result = await fn()
-      if (typeof result === 'function') dispose = result as () => Promise<void> | void
+      if (typeof result === 'function') disposers.push(result as () => Promise<void> | void)
     },
   }
-  await apply(ctx)
-  return async () => { await dispose?.() }
+  const plugins = order === 'guard-first' ? [applyGuard, applySearchFixture] : [applySearchFixture, applyGuard]
+  for (const plugin of plugins) await plugin(ctx)
+  return async () => {
+    for (const dispose of disposers.reverse()) await dispose()
+  }
 }
 
 describe('snapshot replay HTTP hermeticity', () => {
   it('returns canned empty DuckDuckGo/Wikipedia responses and blocks other outbound requests', async () => {
     const capture: string[] = []
-    const dispose = await applyFixture(capture)
+    const dispose = await applyReplay(capture)
     try {
       const patched = globalThis.fetch
       const ddg = await patched('https://api.duckduckgo.com/?q=GNK+endpoint+configuration+snapshot&format=json&no_html=1&skip_disambig=1')
@@ -62,9 +70,25 @@ describe('snapshot replay HTTP hermeticity', () => {
     }
   })
 
+  it('serves the scenario fixture regardless of which plugin mounts first', async () => {
+    for (const order of ['guard-first', 'fixture-first'] as const) {
+      const capture: string[] = []
+      const dispose = await applyReplay(capture, order)
+      try {
+        const ddg = await globalThis.fetch('https://api.duckduckgo.com/?q=GNK+endpoint+configuration+snapshot&format=json&no_html=1&skip_disambig=1')
+        expect(ddg.status, order).toBe(200)
+        await expect(ddg.json(), order).resolves.toMatchObject({ Answer: '' })
+        await expect(globalThis.fetch('https://example.com/'), order).rejects.toThrow(/snapshot replay blocks outbound request/)
+        expect(capture, order).toEqual([])
+      } finally {
+        await dispose()
+      }
+    }
+  })
+
   it('canned empty responses make the DuckDuckGo provider emit the recorded no-results path', async () => {
     const capture: string[] = []
-    const dispose = await applyFixture(capture)
+    const dispose = await applyReplay(capture)
     try {
       const patched = globalThis.fetch
       const ddg = await (await patched('https://api.duckduckgo.com/?q=GNK+endpoint+configuration+snapshot&format=json&no_html=1&skip_disambig=1')).json() as DuckDuckGoSearchResponse

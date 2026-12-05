@@ -4,12 +4,12 @@ Date: 2026-11-29. This report supersedes the earlier v0.8.8 snapshot anddescribe
 
 ## CURRENT STATUS (2026-12-05)
 
-- **Stage 1: CLOSED. Stage 2: gate evidence complete. Stage 3: not started. Stage 4: not started.**
+- **Stage 1: CLOSED. Stage 2: CLOSED. Stage 3: archive committed and 971 Actions runs deleted; post-deletion audit pending. Stage 4: not started.**
 - Main CI is green at `1c9afa79` (CI #785, `47517820476`) and `db549c60` (CI #783, `47516025810`).
 - Stage 2 PRs merged: #152 (C1a), #153 (C1b report), #154 (PR E), #155 (dompurify override), #156 (PR F), #158 (replay egress responder registry, `581c6313`), #159 (agent-team teardown disposal, `c2b643c2`), #160 (agent-team admission assertion, `f57521ae`), #157 (jsonl fsync fault scope, `f9f50095`), #161 (bookkeeping and ledger backfill, `56aefdd8`) and #162 (tar advisory exception, `026b5421`).
 - Stage 2 gate evidence: brand sweep green (attribution, residue, egress); the codemod-return guard fails when `scripts/rebrand/mapping.mjs` reappears and passes without it; `test:docs` 14 gates; `doc-sync` 32 gates; the full local `pnpm run test` had only Windows full-load flakes that pass standalone and are documented in [testing.md](../testing.md).
 - Advisories: dompurify `GHSA-hrxw-jjj6-2g2j` fixed by the `^3.5.1` override; node-tar `GHSA-9239-v992-p74f` joins the dated tar exception in `pnpm-workspace.yaml` (tar 8 removes the callback/stream API node-gyp 12.4.0 uses), re-verified by the green Advisory scan `47537674655`.
-- Ledger: every red run through 2026-12-05 is a FIXED-VERIFIED row; `node scripts/verify-ci-ledger.mjs greeneek-ci-failures.xlsx` reports 944 failed/cancelled runs against 944 rows. Ledger audit #12 (`47526778894`) is green on the first backfill branch; audit #14 (`47535893983`) failed on the tar advisory row this backfill adds, and the next audit verifies the merged workbook.
+- Ledger: `node scripts/verify-ci-ledger.mjs greeneek-ci-failures.xlsx` reports 3 live failed/cancelled runs against 947 FIXED-VERIFIED rows after the Actions cleanup; every one of the 971 archived runs referenced by a row is accounted for in the archive. The post-deletion Ledger audit on main is the remaining check.
 
 ## Outcome
 
@@ -166,3 +166,11 @@ Pushed `f407b520..de7d55a7 main -> main`. Working tree clean. No force-push, no 
 ### Stage 2 status
 
 - Stage 2 NOT closed. C1a merged; C1b tracks this report. Remaining: PR E (codemod removal + verifiers move/rewire + codemod-return guard + decisions.md move/fix + migration rewrite + egress BRE->PCRE fix + docs/ci-history egress ALLOWED_PREFIXES), PR F, Stage 2 gate (full local gate before push, CI green twice on new commit, brand sweep + doc-sync green, codemod-return guard failing proof). Then Stage 3, Stage 4.
+
+### Stage 3 - Actions archive and authorized deletion (2026-12-05)
+
+- **Archive:** PR #164 (merged `7bc26644`) committed `docs/ci-history/archive/ci-runs.{json,csv}` with metadata for 1,700 runs and `deletion-manifest.json` with 971 explicit run ids: every run of the six retired workflows (Desktop release - Windows, Desktop release, Recore snapshots, Verify consumers, Verify lanes, Patch release) plus every failed/cancelled run of the nine live workflows. No successful live-workflow run is listed.
+- **Archive-aware gate:** `scripts/ci-ledger-archive.mjs` (spec `scripts/ci-ledger-archive.spec.ts`) is applied by `scripts/verify-ci-ledger.mjs`: a ledger row whose run is no longer live must exist in the archive. Ledger audit #17 (`47552111955`) was green on the manifest branch before deletion.
+- **Deletion:** executed against the manifest on 2026-12-05: **971 deleted, 0 failed**. `docs/ci-history/archive/deletion-log.tsv` records every id; the log matches the manifest exactly (971/971, no missing or extra ids).
+- **Preserved:** every successful run of a live workflow, all releases and assets, tags, branches, PRs, issues, accounts, settings and secrets. Only the manifest's Actions runs were deleted.
+- **Verification:** `node scripts/verify-ci-ledger.mjs greeneek-ci-failures.xlsx` passes after deletion with the archive check active (947 ledger rows; three live non-green runs remain, all with rows). The post-deletion Ledger audit on main is the final check.

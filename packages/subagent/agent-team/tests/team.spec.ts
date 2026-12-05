@@ -2389,6 +2389,10 @@ describe('One-shot members', () => {
    */
   async function awaitSettled(ctx: Context, lead: Agent, name: string, phase: string): Promise<void> {
     for (let pump = 0; pump < 300; pump += 1) {
+      // The budget timer is scheduled on the real event loop after the send
+      // starts, which can happen after the test's initial clock advance; step
+      // the clock so a late-scheduled timeout still fires.
+      await vi.advanceTimersByTimeAsync(100)
       await drainClock()
       if (rowOf(ctx, lead, name)?.phase === phase) return
     }

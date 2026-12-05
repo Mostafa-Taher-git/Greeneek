@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // behavioural defect, so the file budgets the process time.
 vi.setConfig({ testTimeout: 30_000 })
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@greeneek/cordis'
@@ -33,10 +34,34 @@ import { TestSessionQuery } from './test-session-query.ts'
 
 const SIGNAL = new AbortController().signal
 const roots: string[] = []
+const contexts = new Set<Context>()
 
-afterEach(() => {
+async function disposeContext(ctx: Context): Promise<void> {
+  try {
+    await ctx.fiber.dispose()
+  } finally {
+    contexts.delete(ctx)
+  }
+}
+
+afterEach(async () => {
   vi.useRealTimers()
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+  const failures: unknown[] = []
+  for (const ctx of [...contexts].reverse()) {
+    try {
+      await disposeContext(ctx)
+    } catch (error: unknown) {
+      failures.push(error)
+    }
+  }
+  for (const root of roots.splice(0)) {
+    try {
+      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    } catch (error: unknown) {
+      failures.push(error)
+    }
+  }
+  if (failures.length > 0) throw new AggregateError(failures, 'Agent Teams test cleanup failed')
 })
 
 /** Detached durable Team read through the same projection definition as the service. */
@@ -74,6 +99,7 @@ async function setup(
   settingsPath?: string,
 ) {
   const ctx = new Context()
+  contexts.add(ctx)
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(SessionProjectionRegistry)
   const storageRoot = mkdtempSync(join(tmpdir(), 'gnk-team-'))
@@ -191,6 +217,7 @@ describe('Team identity and provisioning', () => {
 
   it('supports direct-constructor defaults and recovers roots that already exist', async () => {
     const ctx = new Context()
+    contexts.add(ctx)
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(SessionProjectionRegistry)
     const storageRoot = mkdtempSync(join(tmpdir(), 'gnk-team-direct-'))
@@ -1432,6 +1459,7 @@ describe('Team mailbox and waiting', () => {
 
   it('waits for one change, supports cancellation, times out, and releases waiters on HMR disposal', async () => {
     const ctx = new Context()
+    contexts.add(ctx)
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(SessionProjectionRegistry)
     const storageRoot = mkdtempSync(join(tmpdir(), 'gnk-team-wait-'))

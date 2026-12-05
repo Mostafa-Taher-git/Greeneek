@@ -1,8 +1,12 @@
 /**
  * Global replay guard: snapshot replay must never make outbound network
- * requests. Allows loopback hosts used by scenario fixtures; rejects anything
- * else with a deterministic error so a missing scenario fixture fails fast.
+ * requests. Scenario fixtures register canned responses in `replay-egress.mjs`
+ * and this wrapper serves them; loopback hosts used by scenario fixtures pass
+ * through; anything else fails with a deterministic error so a missing
+ * scenario fixture fails fast. This is the only fetch wrapper in replay, so
+ * plugin mount order cannot change the result.
  */
+import { replayResponse } from './replay-egress.mjs'
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
 // RFC 2606 reserved TLDs - never routable on public DNS, used by snapshot fixtures.
@@ -34,6 +38,8 @@ export async function apply(ctx) {
     const originalFetch = globalThis.fetch
     const guardFetch = async (input, init) => {
       const url = urlOf(input)
+      const canned = replayResponse(url)
+      if (canned !== undefined) return canned
       if (!isLoopback(url)) {
         throw new Error(`snapshot replay blocks outbound request to ${url}`)
       }

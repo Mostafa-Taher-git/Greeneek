@@ -10,10 +10,11 @@
  * spreadsheet service.
  */
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { unzipSync, strFromU8 } from 'fflate'
 import { SaxesParser } from 'saxes'
+import { archiveProblems } from './ci-ledger-archive.mjs'
 
 const WORKFLOWS = [
   '348713640', // CI
@@ -165,6 +166,13 @@ for (const id of githubIds) {
     errors.push(`missing GitHub ${run?.conclusion} run ${id} (${run?.name} #${run?.number})`)
   }
 }
+// Runs deleted by the authorized Actions cleanup must remain in the committed
+// archive, so a ledger row cannot point at a run that never existed.
+const archivePath = resolve(process.env.CI_ARCHIVE ?? 'docs/ci-history/archive/ci-runs.json')
+const archivedIds = existsSync(archivePath)
+  ? new Set(JSON.parse(readFileSync(archivePath, 'utf8')).runs.map(run => String(run.id)))
+  : new Set()
+errors.push(...archiveProblems({ ledgerIds, liveIds: new Set(runs.keys()), archivedIds, inventoryFetched: runs.size > 0 }))
 if (errors.length === 0) {
   for (const [rowNumber, row] of rows.entries()) {
     const id = row[0] ?? `#${rowNumber + 2}`

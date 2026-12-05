@@ -34,10 +34,41 @@ const readTally = vi.hoisted(() => ({
   enabled: false,
 }))
 
+const appendSyncFailure = vi.hoisted(() => ({
+  /** Log path whose append-mode handle fails its next fsync. */
+  path: undefined as string | undefined,
+  /** Remaining injected fsync failures for that path. */
+  remaining: 0,
+  /** Error message the injected fsync failure carries. */
+  message: 'simulated fsync ENOSPC',
+}))
+
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
   return {
     ...actual,
+    open: (async (...args: Parameters<typeof actual.open>) => {
+      const handle = await actual.open(...args)
+      // Arm only the append-mode handle for the selected path: an unrelated
+      // fsync in this process must not consume the injected failure.
+      if (String(args[0]) !== appendSyncFailure.path || args[1] !== 'a' || appendSyncFailure.remaining === 0) {
+        return handle
+      }
+      const realSync = handle.sync.bind(handle)
+      return new Proxy(handle, {
+        get(target, property) {
+          if (property === 'sync') {
+            return async (): Promise<void> => {
+              if (appendSyncFailure.remaining === 0) return realSync()
+              appendSyncFailure.remaining -= 1
+              throw new Error(appendSyncFailure.message)
+            }
+          }
+          const value: unknown = Reflect.get(target, property, target)
+          return typeof value === 'function' ? (value as (...inner: unknown[]) => unknown).bind(target) : value
+        },
+      })
+    }),
     stat: (async (...args: Parameters<typeof actual.stat>) => {
       if (String(args[0]) === statFailure.path && statFailure.error !== undefined) throw statFailure.error
       const identity = await actual.stat(...args)
@@ -134,6 +165,9 @@ afterEach(async () => {
   readTally.enabled = false
   statFailure.path = undefined
   statFailure.error = undefined
+  appendSyncFailure.path = undefined
+  appendSyncFailure.remaining = 0
+  appendSyncFailure.message = 'simulated fsync ENOSPC'
   vi.restoreAllMocks()
   for (const d of dirs.splice(0)) await rm(d, { recursive: true, force: true })
 })
@@ -751,22 +785,22 @@ describe('JsonlSessionPersistence: durability and crash semantics', () => {
   it('a failed appendLines truncates partial bytes so a retry has no seq gap', async () => {
     const m = meta('truncate-retry')
     await writeLog(ctx.sessionPersistence, m, oneTurnLog()) // materialized, seqs 0..5
-    const sizeBefore = (await stat(rawLogPath(root, undefined, m.id))).size
+    const path = rawLogPath(root, undefined, m.id)
+    const sizeBefore = (await stat(path)).size
 
     const handle = await ctx.sessionPersistence.open(m.id, 'write')
     try {
-      // Force the NEXT fsync (inside appendLines) to fail once, AFTER writeFile
-      // has already put bytes on disk — simulating an ENOSPC/fsync error
-      // mid-append. The recovery truncate() also fsyncs, so allow that one.
-      const probe = await (await import('node:fs/promises')).open(rawLogPath(root, undefined, m.id), 'r')
-      const proto = Object.getPrototypeOf(probe) as { sync: () => Promise<void> }
-      await probe.close()
-      const realSync = proto.sync
-      let failed = false
-      const spy = vi.spyOn(proto, 'sync').mockImplementation(async function (this: unknown) {
-        if (!failed) { failed = true; throw new Error('simulated fsync ENOSPC') }
-        return realSync.call(this)
-      })
+      // Force the append handle's next fsync to fail once, AFTER writeFile has
+      // already put bytes on disk - simulating an ENOSPC/fsync error mid-append.
+      // The recovery truncate() also fsyncs, so only the first one fails.
+      appendSyncFailure.path = path
+      appendSyncFailure.remaining = 1
+
+      // An unrelated fsync in this process must not consume the injected
+      // failure: only the armed append-mode handle is affected.
+      const bystander = await (await import('node:fs/promises')).open(join(root, 'bystander.txt'), 'w')
+      await bystander.sync()
+      await bystander.close()
 
       const turn2: SessionEvent[] = [
         { type: 'turn/start', seq: SessionSeq(6), time: 9, data: { turn: 2 } },
@@ -775,10 +809,10 @@ describe('JsonlSessionPersistence: durability and crash semantics', () => {
       // The append rejects, but the partial bytes are truncated back: the file
       // is its pre-append size and the handle cursor is unchanged.
       await expect(handle.append(turn2)).rejects.toThrow(/ENOSPC/)
-      expect((await stat(rawLogPath(root, undefined, m.id))).size).toBe(sizeBefore)
-      spy.mockRestore()
+      expect(appendSyncFailure.remaining).toBe(0)
+      expect((await stat(path)).size).toBe(sizeBefore)
 
-      // The retry now succeeds with NO seq gap — the log is contiguous 0..7.
+      // The retry now succeeds with NO seq gap - the log is contiguous 0..7.
       await handle.append(turn2)
       expect((await handle.read()).map(e => e.seq)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
     } finally {
@@ -791,15 +825,11 @@ describe('JsonlSessionPersistence: durability and crash semantics', () => {
     await writeLog(ctx.sessionPersistence, m, oneTurnLog())
 
     const path = rawLogPath(root, undefined, m.id)
-    const probe = await (await import('node:fs/promises')).open(path, 'r')
-    const proto = Object.getPrototypeOf(probe) as { sync: () => Promise<void> }
-    await probe.close()
-    const realSync = proto.sync
-    let failed = false
-    const syncSpy = vi.spyOn(proto, 'sync').mockImplementation(async function (this: unknown) {
-      if (!failed) { failed = true; throw new Error('simulated append fsync failure') }
-      return realSync.call(this)
-    })
+    // Arm the same scoped fsync failure as the truncate test, but with the
+    // message this test asserts; the rollback itself is forced to fail below.
+    appendSyncFailure.path = path
+    appendSyncFailure.remaining = 1
+    appendSyncFailure.message = 'simulated append fsync failure'
     const backend = ctx.sessionPersistence as unknown as {
       rollbackAppend: (path: string, size: number) => Promise<void>
     }
@@ -820,7 +850,6 @@ describe('JsonlSessionPersistence: durability and crash semantics', () => {
       expect(aggregate.errors[1]).toMatchObject({ message: 'simulated rollback failure' })
     } finally {
       backend.rollbackAppend = realRollback
-      syncSpy.mockRestore()
     }
   })
 

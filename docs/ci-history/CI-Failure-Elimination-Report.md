@@ -6,9 +6,10 @@ Date: 2026-11-29. This report supersedes the earlier v0.8.8 snapshot anddescribe
 
 - **Stage 1: CLOSED. Stage 2: gate evidence complete. Stage 3: not started. Stage 4: not started.**
 - Main CI is green at `1c9afa79` (CI #785, `47517820476`) and `db549c60` (CI #783, `47516025810`).
-- Stage 2 PRs merged: #152 (C1a), #153 (C1b report), #154 (PR E), #155 (dompurify override), #156 (PR F), #158 (replay egress responder registry, `581c6313`), #159 (agent-team teardown disposal, `c2b643c2`), #160 (agent-team admission assertion, `f57521ae`) and #157 (jsonl fsync fault scope, `f9f50095`).
+- Stage 2 PRs merged: #152 (C1a), #153 (C1b report), #154 (PR E), #155 (dompurify override), #156 (PR F), #158 (replay egress responder registry, `581c6313`), #159 (agent-team teardown disposal, `c2b643c2`), #160 (agent-team admission assertion, `f57521ae`), #157 (jsonl fsync fault scope, `f9f50095`), #161 (bookkeeping and ledger backfill, `56aefdd8`) and #162 (tar advisory exception, `026b5421`).
 - Stage 2 gate evidence: brand sweep green (attribution, residue, egress); the codemod-return guard fails when `scripts/rebrand/mapping.mjs` reappears and passes without it; `test:docs` 14 gates; `doc-sync` 32 gates; the full local `pnpm run test` had only Windows full-load flakes that pass standalone and are documented in [testing.md](../testing.md).
-- Ledger: every red run through 2026-12-05 is a FIXED-VERIFIED row; `node scripts/verify-ci-ledger.mjs greeneek-ci-failures.xlsx` reports 942 failed/cancelled runs against 942 rows, and Ledger audit #12 (`47526778894`) is green on the backfill branch (audit #13 ran on main before the backfill merged).
+- Advisories: dompurify `GHSA-hrxw-jjj6-2g2j` fixed by the `^3.5.1` override; node-tar `GHSA-9239-v992-p74f` joins the dated tar exception in `pnpm-workspace.yaml` (tar 8 removes the callback/stream API node-gyp 12.4.0 uses), re-verified by the green Advisory scan `47537674655`.
+- Ledger: every red run through 2026-12-05 is a FIXED-VERIFIED row; `node scripts/verify-ci-ledger.mjs greeneek-ci-failures.xlsx` reports 944 failed/cancelled runs against 944 rows. Ledger audit #12 (`47526778894`) is green on the first backfill branch; audit #14 (`47535893983`) failed on the tar advisory row this backfill adds, and the next audit verifies the merged workbook.
 
 ## Outcome
 

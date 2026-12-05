@@ -56,7 +56,7 @@ Web and session fixtures embed the recording host's POSIX paths, so a Windows ro
 
 ## Windows full-gate timing flakes (observed, not CI-proven)
 
-On a Windows host under full parallel `pnpm run test` load, `packages/subagent/subagent-claude-code/tests/real-product.spec.ts` and `packages/shell/tool-pwsh-persistent` tests time out intermittently; targeted reruns pass standalone (evidence: local Stage 1 session, 2026-12-02, Windows). Treat a CI reproduction as a real defect; never treat a Windows-only under-load timeout as green or hide it with reruns. If one hits CI, fix the cause or add load-measured justification per the flake policy.
+On Windows, under full parallel `pnpm run test` load, specs in `subagent`, `subagent-codex`, `subagent-claude-code`, `agent-team`, `session-projection-cache`, `automation` and `tool-pwsh-persistent` time out intermittently and pass standalone (evidence: local sessions 2026-12-02/05). Treat a CI reproduction as a real defect; never treat a Windows-only under-load timeout as green or hide it with reruns. If one hits CI, fix the cause or add load-measured justification per the flake policy.
 
 ## When a snapshot test is required
 

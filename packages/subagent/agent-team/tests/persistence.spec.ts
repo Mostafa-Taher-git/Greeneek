@@ -227,7 +227,10 @@ for (const backend of backends) {
         content: [{ type: 'text', text: 'resume after reconciliation' }],
         signal: SIGNAL,
       })
-      expect(receipt.status).toBe('accepted')
+      // Admission is process-local: a target that finished its recovered turn
+      // between reconciliation and the send is durably queued and retried by
+      // the mailbox. Both statuses are the documented success contract.
+      expect(['accepted', 'queued']).toContain(receipt.status)
       await vi.waitFor(() => { expect(second.ctx.agents.get(childId)).toBeUndefined() }, { timeout: 5_000 })
       await vi.waitFor(() => { expect(durable(activeHandle.agent).pendingMessages).toEqual([]) })
 

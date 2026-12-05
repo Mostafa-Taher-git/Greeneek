@@ -421,6 +421,15 @@ async function expectBottom(page: Page): Promise<void> {
   }).toBeLessThanOrEqual(1)
 }
 
+/** Chase the floor while streaming pushes it down; a settled floor is setup, not the behavior under test. */
+async function settleToBottom(page: Page): Promise<void> {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    if ((await scrollGeometry(page)).distanceFromBottom <= 1) break
+    await flingTranscript(page, 1_600)
+  }
+  await expectBottom(page)
+}
+
 async function expectMarkerAboveComposer(page: Page, marker: string): Promise<void> {
   const geometry = await page.getByText(marker, { exact: false }).last().evaluate((node) => {
     const row = node.closest('[data-chat-flow-key], [data-streaming]')
@@ -895,7 +904,7 @@ describe('web e2e: long Chat scroll contract', () => {
         // Client has committed the user row. Wait for the rendered prompt so
         // bottom-follow is judged after the append, not beside it.
         await world.page.getByText(LIVE_FLING_PROMPT, { exact: false }).last().waitFor({ timeout: 10_000 })
-        await expectBottom(world.page)
+        await settleToBottom(world.page)
 
         // Fling away while the turn is mid-flight: the scroll burst alone must
         // release bottom ownership, exactly like a wheel scroll would, even
@@ -919,11 +928,7 @@ describe('web e2e: long Chat scroll contract', () => {
         // Fling back to the floor: re-pin must come from the reader's scroll
         // itself, and follow must then own the still-streaming tail. The
         // retry loop chases the floor that streaming keeps pushing down.
-        for (let attempt = 0; attempt < 8; attempt += 1) {
-          if ((await scrollGeometry(world.page)).distanceFromBottom <= 1) break
-          await flingTranscript(world.page, 1_600)
-        }
-        await expectBottom(world.page)
+        await settleToBottom(world.page)
         await expect.poll(() => backToBottom.count(), { timeout: 10_000 }).toBe(0)
         const chunksAtRepin = world.events.filter(event => event.type === 'assistant/chunk').length
         await expect.poll(

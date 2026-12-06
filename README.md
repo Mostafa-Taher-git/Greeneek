@@ -6,7 +6,7 @@
 
 **An independent agent harness for real work.**
 
-`v0.8.8` · Developer preview · MIT
+[![Latest release](https://img.shields.io/github/v/release/Mostafa-Taher-git/Greeneek?label=latest&color=067a52)](https://github.com/Mostafa-Taher-git/Greeneek/releases) · Developer preview · MIT
 
 [Web UI](#run) · [Architecture](#how-it-works) · [Documentation](#learn-more) · [Origins](#origins-and-attribution)
 
@@ -99,9 +99,13 @@ The [user guide](docs/user/guide/index.md) covers model routes, custom endpoints
 
 ## Project status
 
-Greeneek is in **developer preview** and iterating quickly; compatibility-breaking changes are expected between releases. The current product version is `0.8.8`. Independent version families (session format, SQLite schema, desktop builds, protocols) carry their own version numbers.
+Greeneek is in **developer preview** and iterating quickly; compatibility-breaking changes are expected between releases. Independent version families (session format, SQLite schema, desktop builds, protocols) carry their own version numbers.
 
 Review the [safety notice](SAFETY.md) before running the harness. Known gaps and QA findings are tracked in [GitHub Issues](https://github.com/Mostafa-Taher-git/Greeneek/issues).
+
+## Development
+
+The [main branch](https://github.com/Mostafa-Taher-git/Greeneek/tree/main) carries ongoing development and may contain changes newer than the latest stable release; published builds are listed on [GitHub Releases](https://github.com/Mostafa-Taher-git/Greeneek/releases).
 
 ## Learn more
 
